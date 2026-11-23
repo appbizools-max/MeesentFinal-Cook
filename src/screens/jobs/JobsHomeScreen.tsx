@@ -757,12 +757,12 @@ const JobsHomeScreen = ({ navigation }: any) => {
                 onPress={() => navigation.navigate('GovtJobInfo')}
                 activeOpacity={0.8}
               >
-                <Ionicons name="information-circle" size={16} color="#991b1b" style={{ marginTop: 1 }} />
+                <Ionicons name="information-circle" size={16} color="#15803D" style={{ marginTop: 1 }} />
                 <Text style={styles.homeGovtDisclaimerText}>
-                  <Text style={{ fontWeight: '800', color: '#991b1b' }}>Disclaimer: </Text>
+                  <Text style={{ fontWeight: '800', color: '#15803D' }}>Disclaimer: </Text>
                   MEESENT is not an official government app. We only share job info collected from public portals.
                 </Text>
-                <Ionicons name="chevron-forward" size={14} color="#991b1b" />
+                <Ionicons name="chevron-forward" size={14} color="#15803D" />
               </TouchableOpacity>
             </View>
 
@@ -1963,8 +1963,8 @@ const styles = StyleSheet.create({
   homeGovtDisclaimerBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
     borderWidth: 1,
     borderRadius: 10,
     paddingHorizontal: 12,
@@ -1976,7 +1976,7 @@ const styles = StyleSheet.create({
   homeGovtDisclaimerText: {
     flex: 1,
     fontSize: 11.5,
-    color: '#7F1D1D',
+    color: '#166534',
     lineHeight: 16,
     fontWeight: '500',
   },

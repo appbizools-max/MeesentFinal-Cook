@@ -9,7 +9,7 @@ interface AdMobJobCardProps {
 }
 
 // User's Production AdMob IDs
-export const ADMOB_APP_ID = 'ca-app-pub-6882525720998233~4642776918';
+export const ADMOB_APP_ID = 'ca-app-pub-6882525720998233~4257413896';
 export const ADMOB_JOB_AD_UNIT_ID = 'ca-app-pub-6882525720998233/7801266607';
 
 export const AdMobJobCard: React.FC<AdMobJobCardProps> = ({ adUnitId, style }) => {

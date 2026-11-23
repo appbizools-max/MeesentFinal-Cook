@@ -30,11 +30,8 @@ export default function LoginScreen({ navigation }: any) {
     setLoading(true);
 
     try {
-      // ReCAPTCHA is removed, passing null or a mock if needed by the service
-      const confirmation = await authService.sendOTP(`+91${phoneNumber}`, null);
+      const confirmation = await authService.sendOTP(`+91${phoneNumber}`);
       authService.setConfirmationResult(confirmation);
-
-
 
       navigation.navigate('OTP', {
         phoneNumber: `+91${phoneNumber}`,
@@ -42,22 +39,7 @@ export default function LoginScreen({ navigation }: any) {
     } catch (error: any) {
       console.error('LoginScreen handleSendOTP error:', error);
       const errorMessage = error.message || 'Failed to send OTP';
-      const errorCode = error.code || '';
-      if (errorCode === 'auth/too-many-requests' || errorMessage.includes('too-many-requests')) {
-        Alert.alert(
-          "Too Many Attempts",
-          "You have reached the security limit (up to 5 OTPs allowed). Please try again after some time.",
-          [{ text: "OK" }]
-        );
-      } else if (errorCode === 'auth/app-not-authorized') {
-        Alert.alert(
-          "App Not Authorized in Firebase",
-          "Your app's SHA-1 fingerprint is missing in Firebase Console. Please add your SHA-1 fingerprint to Firebase Project Settings.",
-          [{ text: "OK" }]
-        );
-      } else {
-        Alert.alert('Error', errorCode ? `[${errorCode}] ${errorMessage}` : errorMessage);
-      }
+      Alert.alert('Verification', errorMessage, [{ text: "OK" }]);
     } finally {
       setLoading(false);
     }
@@ -78,9 +60,12 @@ export default function LoginScreen({ navigation }: any) {
           showsVerticalScrollIndicator={false}
         >
           {/* Logo */}
-          <View className="items-center mb-12">
-
-            <Image source={require('../../../assets/App_Icon.png')} className="w-40 h-40 rounded-3xl" />
+          <View className="items-center mb-10">
+            <Image 
+              source={require('../../../assets/Login screen.png')} 
+              style={{ width: 140, height: 140 }} 
+              resizeMode="contain" 
+            />
           </View>
 
           {/* Title */}

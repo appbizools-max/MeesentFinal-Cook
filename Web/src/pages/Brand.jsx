@@ -1,9 +1,18 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { collection, addDoc, getDocs, query, where, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import toast from 'react-hot-toast';
-import { Package, Plus, Trash2 } from 'lucide-react';
+import { 
+  Package, 
+  Plus, 
+  Trash2, 
+  Briefcase, 
+  Tag, 
+  Search, 
+  Layers, 
+  RefreshCw
+} from 'lucide-react';
 
 // Product Categories (separate from service categories)
 const PRODUCT_CATEGORIES = [
@@ -111,24 +120,44 @@ export const Brand = () => {
   const [productPrice, setProductPrice] = useState('');
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const currentCategories = activeTab === 'product' ? PRODUCT_CATEGORIES : CATEGORIES;
+  const currentSubCategories = activeTab === 'product' ? PRODUCT_SUB_CATEGORIES : SUB_CATEGORIES;
+
+  const fetchBrands = useCallback(async () => {
+    setFetching(true);
+    try {
+      const q = query(collection(db, 'brands'), where('type', '==', activeTab));
+      const snapshot = await getDocs(q);
+      const brandsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setBrands(brandsData);
+    } catch (error) {
+      console.error('Failed to fetch brands:', error);
+      toast.error('Failed to load brands');
+    } finally {
+      setFetching(false);
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    fetchBrands();
+  }, [fetchBrands]);
 
   const handleCategoryChange = (e) => {
     setCategory(e.target.value);
     setSubCategory('');
   };
 
-  // Get the appropriate categories based on active tab
-  const currentCategories = activeTab === 'product' ? PRODUCT_CATEGORIES : CATEGORIES;
-  const currentSubCategories = activeTab === 'product' ? PRODUCT_SUB_CATEGORIES : SUB_CATEGORIES;
-
   const handleAddBrand = async (e) => {
     e.preventDefault();
-    if (!category || !subCategory || !brandName) {
+    if (!category || !subCategory || !brandName.trim()) {
       toast.error('Please fill all required fields');
       return;
     }
 
-    if (activeTab === 'product' && !productName) {
+    if (activeTab === 'product' && !productName.trim()) {
       toast.error('Please enter product name');
       return;
     }
@@ -140,19 +169,19 @@ export const Brand = () => {
         category,
         categoryName,
         subCategory,
-        brandName,
+        brandName: brandName.trim(),
         type: activeTab,
         createdAt: new Date().toISOString(),
       };
 
       if (activeTab === 'product') {
-        brandData.productName = productName;
-        brandData.productDescription = productDescription;
-        brandData.productPrice = productPrice;
+        brandData.productName = productName.trim();
+        brandData.productDescription = productDescription.trim();
+        brandData.productPrice = productPrice.trim();
       }
 
       await addDoc(collection(db, 'brands'), brandData);
-      toast.success(`${activeTab === 'product' ? 'Product' : 'Brand'} added successfully`);
+      toast.success(`${activeTab === 'product' ? 'Product' : 'Brand'} registered successfully`);
       setBrandName('');
       setProductName('');
       setProductDescription('');
@@ -168,221 +197,386 @@ export const Brand = () => {
     }
   };
 
-  const fetchBrands = async () => {
-    try {
-      const q = query(collection(db, 'brands'), where('type', '==', activeTab));
-      const snapshot = await getDocs(q);
-      const brandsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setBrands(brandsData);
-    } catch (error) {
-      console.error('Failed to fetch brands:', error);
-    }
-  };
-
-  React.useEffect(() => {
-    fetchBrands();
-  }, [activeTab]);
-
-  const handleDeleteBrand = async (id) => {
-    if (!window.confirm('Are you sure you want to delete this item?')) return;
+  const handleDeleteBrand = async (id, name) => {
+    if (!window.confirm(`Are you sure you want to remove "${name || 'this item'}"?`)) return;
     try {
       await deleteDoc(doc(db, 'brands', id));
-      toast.success('Brand deleted successfully');
-      fetchBrands();
+      toast.success('Removed successfully');
+      setBrands((prev) => prev.filter((b) => b.id !== id));
     } catch (error) {
+      console.error(error);
       toast.error('Failed to delete brand');
     }
   };
 
+  const filteredBrands = useMemo(() => {
+    if (!searchQuery.trim()) return brands;
+    const queryLower = searchQuery.toLowerCase();
+    return brands.filter((b) => {
+      const bName = (b.brandName || '').toLowerCase();
+      const cName = (b.categoryName || '').toLowerCase();
+      const sName = (b.subCategory || '').toLowerCase();
+      const pName = (b.productName || '').toLowerCase();
+      return (
+        bName.includes(queryLower) ||
+        cName.includes(queryLower) ||
+        sName.includes(queryLower) ||
+        pName.includes(queryLower)
+      );
+    });
+  }, [brands, searchQuery]);
+
   return (
-    <Layout>
-      <div className="flex-1 bg-[#F8FAFC] min-h-screen">
-        <div className="p-10">
-          <div className="mb-8">
-            <h1 className="text-3xl font-black text-gray-900 tracking-tight">Brand Management</h1>
-            <p className="text-sm font-bold text-gray-400 mt-2">Manage brands for services and products</p>
+    <Layout title="Brand Management">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        {/* Professional Header */}
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-7 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  Brand & Product Directory
+                </h1>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Active Directory
+                </div>
+              </div>
+              <p className="text-sm text-slate-500">
+                Organize authorized brands and manufacturing lines for services and retail products.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button 
+                type="button"
+                onClick={fetchBrands}
+                disabled={fetching}
+                className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 text-slate-500 ${fetching ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
 
-          {/* Tabs */}
-          <div className="flex gap-4 mb-8">
-            <button
-              onClick={() => setActiveTab('service')}
-              className={`px-6 py-3 rounded-xl font-bold text-sm transition-all ${
-                activeTab === 'service'
-                  ? 'bg-[#bc36ad] text-white shadow-lg shadow-[#bc36ad]/20'
-                  : 'bg-white text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              Services
-            </button>
-            <button
-              onClick={() => setActiveTab('product')}
-              className={`px-6 py-3 rounded-xl font-bold text-sm transition-all ${
-                activeTab === 'product'
-                  ? 'bg-[#bc36ad] text-white shadow-lg shadow-[#bc36ad]/20'
-                  : 'bg-white text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              Products
-            </button>
+          {/* Metrics Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Current Directory</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{brands.length} Total</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Active Mode</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5 capitalize">{activeTab} Brands</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Category Options</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{currentCategories.length} Categories</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Filtered View</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{filteredBrands.length} Listed</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Professional Segmented Tab Switcher */}
+        <div className="flex items-center gap-2 bg-slate-100/80 p-1.5 rounded-2xl w-fit border border-slate-200/60">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('service');
+              setCategory('');
+              setSubCategory('');
+            }}
+            className={`px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'service'
+                ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Briefcase className={`w-4 h-4 ${activeTab === 'service' ? 'text-blue-600' : 'text-slate-400'}`} />
+            <span>Service Brands</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('product');
+              setCategory('');
+              setSubCategory('');
+            }}
+            className={`px-5 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 transition-all cursor-pointer ${
+              activeTab === 'product'
+                ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Package className={`w-4 h-4 ${activeTab === 'product' ? 'text-blue-600' : 'text-slate-400'}`} />
+            <span>Product Catalog</span>
+          </button>
+        </div>
+
+        {/* Add Brand Form Card */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-7">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+              <Plus className="w-5 h-5 text-blue-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Register New {activeTab === 'product' ? 'Product & Brand' : 'Service Brand'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Map a brand name to a specific category and sub-category for users to browse.
+              </p>
+            </div>
           </div>
 
-          {/* Add Brand Form */}
-          <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm p-8 mb-8">
-            <h2 className="text-xl font-black text-gray-900 mb-6">Add New {activeTab === 'product' ? 'Product' : 'Brand'}</h2>
-            <form onSubmit={handleAddBrand} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div>
-                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                    Category
-                  </label>
-                  <select
-                    value={category}
-                    onChange={handleCategoryChange}
-                    required
-                    className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold"
-                  >
-                    <option value="">Select Category</option>
-                    {currentCategories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          <form onSubmit={handleAddBrand} className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-slate-700">
+                  Category <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={category}
+                  onChange={handleCategoryChange}
+                  required
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all cursor-pointer"
+                >
+                  <option value="">Select Category</option>
+                  {currentCategories.map((cat) => (
+                    <option key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <div>
-                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                    Sub Category
-                  </label>
-                  <select
-                    value={subCategory}
-                    onChange={(e) => setSubCategory(e.target.value)}
-                    required
-                    disabled={!category}
-                    className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold disabled:opacity-50"
-                  >
-                    <option value="">Select Sub Category</option>
-                    {category && currentSubCategories[category]?.map((sub) => (
-                      <option key={sub} value={sub}>
-                        {sub}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-slate-700">
+                  Sub Category <span className="text-red-500">*</span>
+                </label>
+                <select
+                  value={subCategory}
+                  onChange={(e) => setSubCategory(e.target.value)}
+                  required
+                  disabled={!category}
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  <option value="">{category ? 'Select Sub Category' : 'Choose a category first'}</option>
+                  {category && currentSubCategories[category]?.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <div>
-                  <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                    Brand Name
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-semibold text-slate-700">
+                  Brand Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  required
+                  placeholder="e.g. Samsung, Voltas, Urban Company"
+                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            {activeTab === 'product' && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2 border-t border-slate-100">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Product Model / Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
-                    value={brandName}
-                    onChange={(e) => setBrandName(e.target.value)}
+                    value={productName}
+                    onChange={(e) => setProductName(e.target.value)}
                     required
-                    placeholder="Enter brand name"
-                    className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold"
+                    placeholder="e.g. Galaxy S24 Ultra, Heavy Duty Pump"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
                   />
                 </div>
-              </div>
 
-              {activeTab === 'product' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <div>
-                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                      Product Name
-                    </label>
-                    <input
-                      type="text"
-                      value={productName}
-                      onChange={(e) => setProductName(e.target.value)}
-                      required
-                      placeholder="Enter product name"
-                      className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                      Product Price
-                    </label>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Indicative Price
+                  </label>
+                  <div className="relative group w-full">
+                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-600 transition-colors">
+                      <span className="text-sm font-semibold">₹</span>
+                    </div>
                     <input
                       type="text"
                       value={productPrice}
                       onChange={(e) => setProductPrice(e.target.value)}
-                      placeholder="Enter product price"
-                      className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">
-                      Product Description
-                    </label>
-                    <input
-                      type="text"
-                      value={productDescription}
-                      onChange={(e) => setProductDescription(e.target.value)}
-                      placeholder="Enter product description"
-                      className="w-full px-4 py-3 rounded-xl border border-gray-100 bg-gray-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/20 font-bold"
+                      placeholder="e.g. 1,29,999 or Price on Request"
+                      className="w-full pl-8 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
                     />
                   </div>
                 </div>
-              )}
 
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">
+                    Brief Product Description
+                  </label>
+                  <input
+                    type="text"
+                    value={productDescription}
+                    onChange={(e) => setProductDescription(e.target.value)}
+                    placeholder="Short specs or key highlights"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex justify-end pt-2">
               <button
                 type="submit"
                 disabled={loading}
-                className="flex items-center px-6 py-3 rounded-xl bg-[#bc36ad] text-white font-black uppercase tracking-widest shadow-lg shadow-[#bc36ad]/20 hover:scale-[1.01] active:scale-95 transition-all disabled:opacity-60"
+                className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-sm font-semibold flex items-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
               >
-                <Plus className="w-4 h-4 mr-2" />
-                {loading ? 'Adding...' : `Add ${activeTab === 'product' ? 'Product' : 'Brand'}`}
+                {loading ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Plus className="w-4 h-4" />
+                )}
+                <span>{loading ? 'Adding entry...' : `Register ${activeTab === 'product' ? 'Product' : 'Brand'}`}</span>
               </button>
-            </form>
+            </div>
+          </form>
+        </div>
+
+        {/* Directory Listing Section */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 sm:p-7">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                <Layers className="w-5 h-5 text-blue-600" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {activeTab === 'service' ? 'Service Brands Directory' : 'Product Catalog Directory'}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {filteredBrands.length} of {brands.length} entries matching current filter
+                </p>
+              </div>
+            </div>
+
+            {/* Search Bar */}
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search brand, category..."
+                className="w-full pl-9 pr-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-xs font-medium focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+              />
+            </div>
           </div>
 
-          {/* Brands List */}
-          <div className="bg-white rounded-[32px] border border-gray-100 shadow-sm p-8">
-            <h2 className="text-xl font-black text-gray-900 mb-6">
-              {activeTab === 'service' ? 'Service Brands' : 'Product Brands'}
-            </h2>
-            {brands.length === 0 ? (
-              <div className="text-center py-12">
-                <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500 font-bold">No brands added yet</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {brands.map((brand) => (
+          {fetching ? (
+            <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-400">
+              <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+              <p className="text-sm font-medium">Loading catalog...</p>
+            </div>
+          ) : filteredBrands.length === 0 ? (
+            <div className="py-16 text-center border-2 border-dashed border-slate-100 rounded-2xl">
+              <Package className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+              <p className="text-base font-semibold text-slate-700">No entries found</p>
+              <p className="text-xs text-slate-400 mt-1">
+                {searchQuery ? 'Try clearing your search query.' : 'Use the form above to add your first entry.'}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredBrands.map((brand) => {
+                const categoryDisplayName = 
+                  brand.categoryName || 
+                  (brand.type === 'product' 
+                    ? PRODUCT_CATEGORIES.find((c) => c.id === brand.category)?.name 
+                    : CATEGORIES.find((c) => c.id === brand.category)?.name) ||
+                  brand.category;
+
+                return (
                   <div
                     key={brand.id}
-                    className="flex items-center justify-between p-4 rounded-xl border border-gray-100 hover:bg-gray-50 transition-colors"
+                    className="p-5 rounded-xl border border-slate-200/80 bg-white hover:border-slate-300 hover:shadow-sm transition-all flex flex-col justify-between gap-4"
                   >
-                    <div className="flex-1">
-                      <p className="font-bold text-gray-900">{brand.brandName}</p>
-                      <p className="text-sm text-gray-500">
-                        {brand.categoryName || (brand.type === 'product' ? PRODUCT_CATEGORIES.find((c) => c.id === brand.category)?.name : CATEGORIES.find((c) => c.id === brand.category)?.name)} → {brand.subCategory}
-                      </p>
-                      {brand.type === 'product' && brand.productName && (
-                        <div className="mt-2 text-sm">
-                          <p className="text-gray-700"><strong>Product:</strong> {brand.productName}</p>
-                          {brand.productPrice && <p className="text-gray-600"><strong>Price:</strong> {brand.productPrice}</p>}
-                          {brand.productDescription && <p className="text-gray-500 text-xs mt-1">{brand.productDescription}</p>}
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-100 flex items-center justify-center shrink-0">
+                            <Tag className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-slate-900 text-sm leading-tight">
+                              {brand.brandName}
+                            </h3>
+                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                              {brand.type === 'product' ? 'Product Brand' : 'Service Brand'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBrand(brand.id, brand.brandName)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          title="Delete entry"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/60">
+                          {categoryDisplayName}
+                        </span>
+                        <span className="text-slate-300 text-xs">/</span>
+                        <span className="text-[11px] font-medium text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200/40">
+                          {brand.subCategory}
+                        </span>
+                      </div>
+
+                      {brand.type === 'product' && (brand.productName || brand.productPrice) && (
+                        <div className="mt-3 p-3 bg-slate-50 rounded-lg border border-slate-100 space-y-1">
+                          {brand.productName && (
+                            <p className="text-xs font-semibold text-slate-800">
+                              {brand.productName}
+                            </p>
+                          )}
+                          {brand.productPrice && (
+                            <p className="text-xs font-bold text-emerald-700">
+                              {brand.productPrice.startsWith('₹') ? brand.productPrice : `₹${brand.productPrice}`}
+                            </p>
+                          )}
+                          {brand.productDescription && (
+                            <p className="text-[11px] text-slate-500 line-clamp-2">
+                              {brand.productDescription}
+                            </p>
+                          )}
                         </div>
                       )}
                     </div>
-                    <button
-                      onClick={() => handleDeleteBrand(brand.id)}
-                      className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
+
       </div>
     </Layout>
   );

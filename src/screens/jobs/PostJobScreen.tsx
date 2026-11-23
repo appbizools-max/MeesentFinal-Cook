@@ -188,7 +188,6 @@ export default function PostJobScreen({ navigation }: any) {
     return clean ? parseInt(clean, 10) : 0;
   }, [maxSalary]);
 
-  const isMinOver20k = minSalaryNum >= 20000;
   const [experience, setExperience] = useState('');
   const [description, setDescription] = useState('');
   const [company, setCompany] = useState('');
@@ -727,8 +726,8 @@ export default function PostJobScreen({ navigation }: any) {
         minSalary: minSalaryNum,
         maxSalary: maxSalaryNum > 0 ? maxSalaryNum : null,
         salaryType,
-        isPremiumJobSeekerOnly: isMinOver20k,
-        requiresPremium: isMinOver20k,
+        isPremiumJobSeekerOnly: false,
+        requiresPremium: false,
         experience,
         description,
         qualification,
@@ -1100,21 +1099,6 @@ export default function PostJobScreen({ navigation }: any) {
                       </View>
                     </View>
                   </View>
-
-                  {/* 20k+ Premium Job Seeker Banner */}
-                  {isMinOver20k && (
-                    <View style={styles.premiumSeekerBanner}>
-                      <Ionicons name="shield-checkmark" size={18} color="#059669" style={{ marginRight: 8, marginTop: 2 }} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.premiumSeekerTitle}>
-                          Premium Job Seeker Exclusive (₹20,000+)
-                        </Text>
-                        <Text style={styles.premiumSeekerDesc}>
-                          Since the minimum salary is ₹{minSalaryNum.toLocaleString()} (₹20,000 or more), this job will be unlocked for Premium Job Seekers!
-                        </Text>
-                      </View>
-                    </View>
-                  )}
                 </View>
 
                 {/* Job Expiry Date Input (Max 2 Months) */}

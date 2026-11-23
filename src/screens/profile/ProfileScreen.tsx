@@ -128,7 +128,13 @@ export default function ProfileScreen({ navigation }: any) {
 
         {/* Top App Bar */}
         <View style={styles.appBar}>
-          <Text style={styles.logoText}>Meesent</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Image
+              source={require('../../../assets/Meesent App logo .png')}
+              style={{ width: 34, height: 34, borderRadius: 8, resizeMode: 'contain' }}
+            />
+            <Text style={styles.logoText}>Meesent</Text>
+          </View>
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>

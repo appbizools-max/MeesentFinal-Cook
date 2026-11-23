@@ -5,25 +5,13 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 export default function GovtJobInfoScreen({ navigation }: any) {
   const insets = useSafeAreaInsets();
   const officialWebsites = [
-    { name: 'India Government Portal (National Portal)', url: 'https://india.gov.in/' },
-    { name: 'UPSC (Union Public Service Commission)', url: 'https://upsc.gov.in/' },
+    { name: 'National Career Service (NCS)', url: 'https://www.ncs.gov.in/' },
+    { name: 'Staff Selection Commission (SSC)', url: 'https://ssc.gov.in/' },
+    { name: 'UPSC (Union Public Service Commission)', url: 'https://www.upsc.gov.in/' },
     { name: 'IBPS (Banking Personnel Selection)', url: 'https://www.ibps.in/' },
-    { name: 'NTA (National Testing Agency)', url: 'https://www.nta.ac.in/' },
-    { name: 'Join Indian Army', url: 'https://joinindianarmy.nic.in/' },
-    { name: 'Join Indian Navy', url: 'https://www.joinindiannavy.gov.in/' },
-    { name: 'Indian Railways Portal', url: 'https://indianrailways.gov.in/' },
-    { name: 'Indian Air Force', url: 'https://indianairforce.nic.in/' },
+    { name: 'Indian Railways Recruitment Portal', url: 'https://indianrailways.gov.in/' },
     { name: 'ISRO (Space Research)', url: 'https://www.isro.gov.in/' },
-    { name: 'DRDO (Defence Research)', url: 'https://www.drdo.gov.in/' },
     { name: 'Employment News Portal', url: 'https://employmentnews.gov.in/' },
-    { name: 'Supreme Court of India', url: 'https://www.sci.gov.in/' },
-    { name: 'UPPSC (Uttar Pradesh PSC)', url: 'https://uppsc.up.nic.in/' },
-    { name: 'HPSC (Haryana PSC)', url: 'https://hpsc.gov.in/' },
-    { name: 'RPSC (Rajasthan PSC)', url: 'https://rpsc.rajasthan.gov.in/' },
-    { name: 'MPPSC (Madhya Pradesh PSC)', url: 'https://mppsc.mp.gov.in/' },
-    { name: 'CGPSC (Chhattisgarh PSC)', url: 'https://psc.cg.gov.in/' },
-    { name: 'Agnipath Vayu (C-DAC)', url: 'https://agnipathvayu.cdac.in/AV/' },
-    { name: 'National Government Services Portal', url: 'https://services.india.gov.in/' },
   ];
   const features = [
     'Daily updates on Government Jobs',
@@ -69,7 +57,7 @@ export default function GovtJobInfoScreen({ navigation }: any) {
         {/* Disclaimer Box */}
         <View style={styles.disclaimerCard}>
           <View style={styles.disclaimerHeaderRow}>
-            <Ionicons name="alert-circle" size={22} color="#b91c1c" />
+            <Ionicons name="information-circle" size={22} color="#15803d" />
             <Text style={styles.disclaimerHeaderTitle}>Disclaimer (Read First):</Text>
           </View>
           <Text style={styles.disclaimerText}>
@@ -202,12 +190,12 @@ const styles = StyleSheet.create({
     lineHeight: 26,
   },
   disclaimerCard: {
-    backgroundColor: '#fef2f2',
+    backgroundColor: '#f0fdf4',
     borderRadius: 14,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#fecaca',
+    borderColor: '#bbf7d0',
   },
   disclaimerHeaderRow: {
     flexDirection: 'row',
@@ -218,11 +206,11 @@ const styles = StyleSheet.create({
   disclaimerHeaderTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#991b1b',
+    color: '#15803d',
   },
   disclaimerText: {
     fontSize: 13,
-    color: '#7f1d1d',
+    color: '#166534',
     lineHeight: 20,
     fontWeight: '500',
   },

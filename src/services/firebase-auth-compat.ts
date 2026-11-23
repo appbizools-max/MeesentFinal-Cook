@@ -15,6 +15,9 @@ export const signInWithEmailAndPassword = (authInstance: any, email: string, pas
 export const createUserWithEmailAndPassword = (authInstance: any, email: string, pass: string) => {
     return authInstance.createUserWithEmailAndPassword(email, pass);
 };
+export const signInAnonymously = (authInstance?: any) => {
+    return (authInstance || auth()).signInAnonymously();
+};
 export const signOut = (authInstance?: any) => {
     return (authInstance || auth()).signOut();
 };

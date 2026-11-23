@@ -110,9 +110,10 @@ export default function ProductsScreen({ route, navigation }: any) {
           ? (biz.planExpiry.toDate ? biz.planExpiry.toDate() : new Date(biz.planExpiry))
           : null;
         const isPlanActive = hasExpiry && hasExpiry > now;
-        if (biz.planId === 'big' && isPlanActive) return 3;   // Premium plan
-        if (biz.planId === 'small' && isPlanActive) return 2;  // Smart plan
-        if (biz.plan === 'growth' || biz.isBoosted === true) return 1.5; // Boosted
+        if (biz.planId === 'big' && isPlanActive) return 4;   // Premium plan
+        if (biz.planId === 'small' && isPlanActive) return 3;  // Smart plan
+        if (biz.plan === 'growth' || biz.isBoosted === true) return 2.5; // Boosted
+        if (biz.planId === 'maintenance' && isPlanActive) return 2; // Profile Maintenance Plan
         return 1; // Free
       };
 

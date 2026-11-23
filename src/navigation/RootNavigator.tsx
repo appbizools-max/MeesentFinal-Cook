@@ -6,7 +6,7 @@ import MainNavigator from './MainNavigator';
 import ProfileSetupScreen from '@screens/auth/ProfileSetupScreen';
 import LanguageScreen from '@screens/LanguageScreen';
 import authService from '@services/auth.service';
-import { doc, onSnapshot, collection, query, orderBy, limit } from 'firebase/firestore';
+import { doc, onSnapshot, collection, query, orderBy, limit, where } from 'firebase/firestore';
 import { db } from '@services/firebase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import notificationService from '@services/notification.service';

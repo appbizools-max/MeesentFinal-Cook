@@ -170,6 +170,7 @@ export default function MyLeadsScreen({ navigation }: any) {
     const pId = (activeBusiness.planId || activeBusiness.plan || '').toLowerCase();
     if (pId === 'big') return 'BIG PLAN (PREMIUM)';
     if (pId === 'small') return 'SMALL PLAN (SMART)';
+    if (pId === 'maintenance') return 'PRO PLAN';
     if (pId === 'growth' || activeBusiness.isBoosted) return 'BOOSTED PLAN';
     return 'FREE PLAN';
   })();
@@ -266,6 +267,8 @@ export default function MyLeadsScreen({ navigation }: any) {
   }, [activeBusiness?.id, activeBusiness?.planExpiry]);
 
   // Compute guarantee fulfillment status for paid plans (5 visits OR 1 call OR 1 whatsapp)
+  const currentPlanId = (activeBusiness?.planId || activeBusiness?.plan || '').toLowerCase();
+  const hasGuaranteedLeads = currentPlanId === 'big' || currentPlanId === 'small' || currentPlanId === 'growth' || !!activeBusiness?.isBoosted;
   const isPaidPlan = activePlanName !== 'FREE PLAN';
   const guaranteeProgress = leadService.getGuaranteeProgress(
     subscriptionLeads,
@@ -422,8 +425,8 @@ export default function MyLeadsScreen({ navigation }: any) {
             </View>
           )}
 
-          {/* Minimum Business Guarantee Card for Paid Plans */}
-          {isPaidPlan && isPlanActive && (
+          {/* Minimum Business Guarantee Card for Paid Plans (Only for plans with guaranteed leads, not maintenance) */}
+          {hasGuaranteedLeads && isPlanActive && (
             <View style={{
               backgroundColor: guaranteeProgress.isFulfilled ? '#f0fdf4' : (activeBusiness?.isExtended || activeBusiness?.status === 'extended') ? '#fefce8' : '#eff6ff',
               borderRadius: 14,

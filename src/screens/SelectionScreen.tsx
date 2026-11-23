@@ -57,8 +57,12 @@ export default function SelectionScreen({ navigation }: any) {
 
         {/* Top Header */}
         <View className="mb-8 mt-2 relative">
-          <View className="flex-row items-center justify-center mb-1 mt-2">
-            <Text className="text-4xl font-black tracking-widest text-[#0035a0]">MEESENT</Text>
+          <View className="flex-row items-center justify-center mb-2 mt-2" style={{ gap: 8 }}>
+            <Image
+              source={require('../../assets/Meesent App logo .png')}
+              style={{ width: 40, height: 40, borderRadius: 10, resizeMode: 'contain' }}
+            />
+            <Text className="text-3xl font-black tracking-widest text-[#0035a0]">MEESENT</Text>
           </View>
 
           <TouchableOpacity className="absolute right-0 top-0 p-2">

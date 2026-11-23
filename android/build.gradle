@@ -1,19 +1,12 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 
 buildscript {
-  ext {
-    buildToolsVersion = "35.0.0"
-    minSdkVersion = 24
-    compileSdkVersion = 36
-    targetSdkVersion = 36
-    ndkVersion = "27.1.12297006"
-  }
   repositories {
     google()
     mavenCentral()
   }
   dependencies {
-    classpath 'com.google.gms:google-services:4.4.1'
+        classpath 'com.google.gms:google-services:4.4.1'
     classpath('com.android.tools.build:gradle')
     classpath('com.facebook.react:react-native-gradle-plugin')
     classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
@@ -28,68 +21,5 @@ allprojects {
   }
 }
 
-subprojects {
-  afterEvaluate { project ->
-    if (project.hasProperty("android")) {
-      def cmake = project.android.defaultConfig.externalNativeBuild.cmake
-      if (cmake != null) {
-        def requiredArgs = [
-          "-DANDROID_STL=c++_shared",
-          "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384 -lc++_shared",
-          "-DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON"
-        ]
-        for (String arg : requiredArgs) {
-          def key = arg.split("=")[0]
-          cmake.arguments.removeAll { it.startsWith(key) }
-          cmake.arguments.add(arg)
-        }
-        def requiredFlags = ["-std=c++20", "-fexceptions", "-frtti"]
-        for (String flag : requiredFlags) {
-          if (!cmake.cppFlags.contains(flag)) {
-            cmake.cppFlags.add(flag)
-          }
-        }
-      }
-    }
-  }
-}
-// Automatically patch react-android header before CMake compiles C++ modules
-allprojects {
-  tasks.matching { it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake") }.configureEach { task ->
-    task.doFirst {
-      def gradleUserHome = gradle.gradleUserHomeDir
-      try {
-        fileTree(gradleUserHome).matching {
-          include "**/transformed/**/graphicsConversions.h"
-        }.each { file ->
-          try {
-            if (file.exists() && file.isFile()) {
-              def text = file.text
-              if (text.contains("std::format")) {
-                file.text = text.replace("std::format(\"{}%\", dimension.value)", "std::to_string(dimension.value) + \"%\"")
-                println("[Patch] Replaced std::format in: " + file.path)
-              }
-            }
-          } catch (Exception ignored) {}
-        }
-      } catch (Exception ignored) {}
-      try {
-        fileTree(gradleUserHome).matching {
-          include "**/transformed/**/propsConversions.h"
-        }.each { file ->
-          try {
-            if (file.exists() && file.isFile()) {
-              def text = file.text
-              if (text.contains("LOG(ERROR)")) {
-                file.text = text.replaceAll(/(?s)LOG\(ERROR\)[\s\S]*?;/, "(void)key; (void)e;")
-                println("[Patch] Replaced LOG(ERROR) in: " + file.path)
-              }
-            }
-          } catch (Exception ignored) {}
-        }
-      } catch (Exception ignored) {}
-    }
-  }
-}
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"

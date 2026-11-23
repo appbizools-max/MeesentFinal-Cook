@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Linking,
   Image,
   Alert,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -19,6 +20,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { collection, query, where, getDocs, doc, getDoc, deleteDoc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../services/firebase';
 import Toast from 'react-native-toast-message';
+import { useFocusEffect } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
 
@@ -56,6 +58,7 @@ export default function MyPostedJobsScreen({ navigation }: any) {
 
   const insets = useSafeAreaInsets();
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [postedJobs, setPostedJobs] = useState<any[]>([]);
   
   // Selection / Overlay states
@@ -66,9 +69,17 @@ export default function MyPostedJobsScreen({ navigation }: any) {
   const [selectedApplicantResume, setSelectedApplicantResume] = useState<any | null>(null);
   const [resumeLoading, setResumeLoading] = useState(false);
 
-  useEffect(() => {
-    fetchPostedJobs();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchPostedJobs();
+    }, [])
+  );
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchPostedJobs();
+    setRefreshing(false);
+  };
 
   const fetchPostedJobs = async () => {
     try {
@@ -93,7 +104,37 @@ export default function MyPostedJobsScreen({ navigation }: any) {
         return dateB - dateA;
       });
 
+      // Show immediately
       setPostedJobs(sortedJobs);
+
+      // Fetch accurate live counts from job_applications for each job
+      const jobsWithRealCounts = await Promise.all(
+        sortedJobs.map(async (jobItem) => {
+          try {
+            const qApps = query(
+              collection(db, 'job_applications'),
+              where('jobId', '==', jobItem.id)
+            );
+            const appsSnap = await getDocs(qApps);
+            const actualCount = appsSnap.size;
+
+            if (jobItem.applicationsCount !== actualCount) {
+              updateDoc(doc(db, 'jobs', jobItem.id), {
+                applicationsCount: actualCount,
+              }).catch(() => {});
+            }
+
+            return {
+              ...jobItem,
+              applicationsCount: actualCount,
+            };
+          } catch (e) {
+            return jobItem;
+          }
+        })
+      );
+
+      setPostedJobs(jobsWithRealCounts);
     } catch (error) {
       console.error('Error fetching posted jobs:', error);
       Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to load posted jobs' });
@@ -184,6 +225,13 @@ export default function MyPostedJobsScreen({ navigation }: any) {
         where('jobId', '==', job.id)
       );
       const appsSnap = await getDocs(qApps);
+      const actualCount = appsSnap.size;
+
+      // Update card count immediately
+      setPostedJobs(prev => prev.map(item => 
+        item.id === job.id ? { ...item, applicationsCount: actualCount } : item
+      ));
+      updateDoc(doc(db, 'jobs', job.id), { applicationsCount: actualCount }).catch(() => {});
       
       const applicantsList: any[] = [];
       
@@ -459,6 +507,9 @@ export default function MyPostedJobsScreen({ navigation }: any) {
             renderItem={renderJobItem}
             contentContainerStyle={[styles.listContent, { paddingBottom: 50 + insets.bottom }]}
             showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2563EB']} />
+            }
             ListEmptyComponent={
               <View style={styles.emptyContainer}>
                 <Ionicons name="briefcase-outline" size={64} color="#cbd5e1" />

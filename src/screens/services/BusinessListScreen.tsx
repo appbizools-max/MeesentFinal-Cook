@@ -284,8 +284,8 @@ export default function BusinessListScreen({ route, navigation }: any) {
       result.sort((a, b) => Number(b.rating || 0) - Number(a.rating || 0));
     } else if (sortType === 'verified_first') {
       result.sort((a, b) => {
-        const aVal = (a.tookVerification || a.isVerified || a.planId === 'big' || a.planId === 'small') ? 1 : 0;
-        const bVal = (b.tookVerification || b.isVerified || b.planId === 'big' || b.planId === 'small') ? 1 : 0;
+        const aVal = (a.tookVerification || a.isVerified || a.planId === 'big' || a.planId === 'small' || a.planId === 'maintenance') ? 1 : 0;
+        const bVal = (b.tookVerification || b.isVerified || b.planId === 'big' || b.planId === 'small' || b.planId === 'maintenance') ? 1 : 0;
         return bVal - aVal;
       });
     } else if (sortType === 'name_asc') {
@@ -387,6 +387,7 @@ export default function BusinessListScreen({ route, navigation }: any) {
     const now = new Date();
     const isPremiumActive = item.planId === 'big' && item.planExpiry && new Date(item.planExpiry) > now;
     const isSmartActive = item.planId === 'small' && item.planExpiry && new Date(item.planExpiry) > now;
+    const isMaintenanceActive = item.planId === 'maintenance' && item.planExpiry && new Date(item.planExpiry) > now;
 
     return (
       <View style={styles.compactCard}>
@@ -450,6 +451,12 @@ export default function BusinessListScreen({ route, navigation }: any) {
                       </>
                     )}
                     {isSmartActive && (
+                      <View style={styles.recommendedBadge}>
+                        <Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} />
+                        <Text style={styles.recommendedBadgeText}>Recommended</Text>
+                      </View>
+                    )}
+                    {isMaintenanceActive && (
                       <View style={styles.recommendedBadge}>
                         <Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} />
                         <Text style={styles.recommendedBadgeText}>Recommended</Text>

@@ -264,5 +264,10 @@ service cloud.firestore {
     match /config/{configId} {
       allow read, write: if true;
     }
+
+    // Employees Management & Login
+    match /employees/{employeeId} {
+      allow read, write: if true;
+    }
   }
 }

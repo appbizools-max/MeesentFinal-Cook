@@ -316,6 +316,11 @@ export default function ServicesHomeScreen({ navigation }: any) {
     const expiry = item.planExpiry.toDate ? item.planExpiry.toDate() : new Date(item.planExpiry);
     return item.planId === 'small' && expiry > nowForPlan;
   };
+  const isMaintenanceActive = (item: any) => {
+    if (!item || !item.planExpiry) return false;
+    const expiry = item.planExpiry.toDate ? item.planExpiry.toDate() : new Date(item.planExpiry);
+    return item.planId === 'maintenance' && expiry > nowForPlan;
+  };
 
   // User location and pincode ads state
   const [userPincode, setUserPincode] = useState<string | null>(null);
@@ -398,7 +403,7 @@ export default function ServicesHomeScreen({ navigation }: any) {
         if (!isMounted) return;
         cachedUserCoords = coords;
 
-        const paidVendors = pool.filter((v: any) => v.planId === 'big' || v.planId === 'small' || v.isBoosted || v.plan === 'growth');
+        const paidVendors = pool.filter((v: any) => v.planId === 'big' || v.planId === 'small' || v.planId === 'maintenance' || v.isBoosted || v.plan === 'growth');
         const topList = paidVendors.length > 0 ? paidVendors : pool.slice(0, 10);
 
         setTopVendors(topList);
@@ -973,7 +978,7 @@ export default function ServicesHomeScreen({ navigation }: any) {
                           </>
                         )}
 
-                        {isSmartActive(vendor) && !isPremiumActive(vendor) && (
+                        {(isSmartActive(vendor) || isMaintenanceActive(vendor)) && !isPremiumActive(vendor) && (
                           <View style={styles.recommendedBadgeMini}>
                             <Ionicons name="thumbs-up" size={10} color="#b45309" style={{ marginRight: 2 }} />
                             <Text style={styles.recommendedBadgeTextMini}>Recommended</Text>

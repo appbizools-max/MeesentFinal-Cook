@@ -521,7 +521,13 @@ export default function JobsListScreen({ route, navigation }: any) {
       : (index + 1) % 3 === 0;
 
     // Special layout for government jobs - social-media style feed with high-fidelity badges and apply links
-    if (isGovernmentCategory) {
+    const isGovtJob = isGovernmentCategory || (item.category && (
+      item.category.toLowerCase().includes('govt') ||
+      item.category.toLowerCase().includes('central') ||
+      item.category.toLowerCase().includes('state')
+    ));
+
+    if (isGovtJob) {
       const applyUrl = item.applyUrl || item.applyLink || item.url || '';
       const sourceLink = item.sourceLink || item.sourceUrl || item.applyUrl || item.applyLink || item.url || '';
       const rawPhoneNumber = item.whatsappNumber || item.contactNumber || '';
@@ -624,7 +630,7 @@ export default function JobsListScreen({ route, navigation }: any) {
             </Text>
           ) : null}
 
-          {/* 5. Source Link in Plain Text Font Format (Redirects to URL on click) */}
+          {/* 5. Source Link as Hyperlink */}
           {sourceLink ? (
             <TouchableOpacity
               activeOpacity={0.7}
@@ -638,11 +644,32 @@ export default function JobsListScreen({ route, navigation }: any) {
                   Alert.alert('Link Error', 'Unable to open source link in browser.');
                 });
               }}
+              accessibilityRole="link"
             >
-              <Text style={styles.sourceTextPlain}>
-                <Text style={styles.sourceTextLabel}>Source Link: </Text>
-                {sourceLink}
-              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Ionicons name="link" size={15} color="#0035a0" />
+                  <Text style={styles.sourceTextLabel}>Source Link:</Text>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                  <Text
+                    style={styles.sourceHyperlink}
+                    numberOfLines={2}
+                    onPress={() => {
+                      let urlToOpen = sourceLink.trim();
+                      if (!urlToOpen.startsWith('http://') && !urlToOpen.startsWith('https://')) {
+                        urlToOpen = `https://${urlToOpen}`;
+                      }
+                      Linking.openURL(urlToOpen).catch(() => {
+                        Alert.alert('Link Error', 'Unable to open source link in browser.');
+                      });
+                    }}
+                  >
+                    {sourceLink}
+                  </Text>
+                  <Ionicons name="open-outline" size={13} color="#0035a0" style={{ marginLeft: 4 }} />
+                </View>
+              </View>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -986,9 +1013,9 @@ export default function JobsListScreen({ route, navigation }: any) {
 
       {/* Disclaimer Banner for Government Jobs */}
       {isGovernmentCategory && (
-        <View style={[styles.warningBanner, { backgroundColor: '#FEF2F2', borderColor: '#FECACA' }]}>
-          <Ionicons name="alert-circle-outline" size={18} color="#B91C1C" style={{ marginRight: 6 }} />
-          <Text style={[styles.warningBannerText, { color: '#991B1B' }]}>
+        <View style={[styles.warningBanner, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
+          <Ionicons name="information-circle-outline" size={18} color="#15803D" style={{ marginRight: 6 }} />
+          <Text style={[styles.warningBannerText, { color: '#166534' }]}>
             MEESENT is not an official government app and has no government affiliation. Job info is gathered from public official portals. Please verify details on official websites before applying.
           </Text>
         </View>
@@ -1641,21 +1668,25 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sourceTextContainer: {
-    marginTop: 6,
-    paddingTop: 4,
-    paddingBottom: 2,
+    marginTop: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    backgroundColor: '#eff6ff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
   },
   sourceTextLabel: {
     fontSize: 13,
-    fontWeight: '700',
-    color: '#1e293b',
-    textDecorationLine: 'none',
+    fontWeight: '800',
+    color: '#0f172a',
   },
-  sourceTextPlain: {
+  sourceHyperlink: {
     fontSize: 13,
-    color: '#475569',
-    lineHeight: 19,
-    textDecorationLine: 'none',
+    fontWeight: '700',
+    color: '#0035a0',
+    textDecorationLine: 'underline',
+    flexShrink: 1,
   },
   scrollIndicator: {
     flexDirection: 'row',

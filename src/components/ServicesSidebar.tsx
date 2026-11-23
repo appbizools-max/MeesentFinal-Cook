@@ -8,6 +8,7 @@ import {
   Animated,
   Dimensions,
   ScrollView,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
@@ -122,9 +123,15 @@ export default function ServicesSidebar({ visible, onClose, navigation }: Sideba
                   <Text style={styles.userEmail}>{profile.email}</Text>
                 </View>
               </View>
-              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <Ionicons name="close" size={24} color="#64748b" />
-              </TouchableOpacity>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                  <Ionicons name="close" size={24} color="#64748b" />
+                </TouchableOpacity>
+                <Image
+                  source={require('../../assets/main logo.png')}
+                  style={{ width: 30, height: 30, resizeMode: 'contain' }}
+                />
+              </View>
             </View>
 
             <ScrollView style={styles.menuContainer} showsVerticalScrollIndicator={false}>
@@ -195,8 +202,12 @@ export default function ServicesSidebar({ visible, onClose, navigation }: Sideba
             </ScrollView>
 
             <View style={styles.footer}>
-              <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.1.8'}</Text>
-              <Text style={styles.footerBrand}>Messent Services</Text>
+              <Image
+                source={require('../../assets/main logo.png')}
+                style={{ width: 32, height: 32, resizeMode: 'contain', marginBottom: 6 }}
+              />
+              <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.3.0'}</Text>
+              <Text style={styles.footerBrand}>Meesent Services</Text>
             </View>
           </SafeAreaView>
         </Animated.View>

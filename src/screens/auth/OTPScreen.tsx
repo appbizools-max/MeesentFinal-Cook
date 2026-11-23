@@ -26,6 +26,9 @@ export default function OTPScreen({ route, navigation }: any) {
   const [canResend, setCanResend] = useState(false);
   const inputRef = useRef<any>(null);
 
+  const cleanPhone = (phoneNumber || '').replace(/[^0-9]/g, '');
+  const isTestNum = cleanPhone.endsWith('8374062188');
+
   useEffect(() => {
     let interval: any;
     if (timer > 0) {
@@ -50,12 +53,12 @@ export default function OTPScreen({ route, navigation }: any) {
   const handleResendOTP = async () => {
     setLoading(true);
     try {
-      const confirmation = await authService.sendOTP(phoneNumber, null);
-      authService.setConfirmationResult(confirmation);
+      await authService.sendOTP(phoneNumber);
       setTimer(60);
       setCanResend(false);
       setOtp('');
       inputRef.current?.focus();
+      Alert.alert('OTP Sent', 'A new 4-digit verification code has been sent to your mobile number.');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Failed to resend OTP');
     } finally {
@@ -64,31 +67,22 @@ export default function OTPScreen({ route, navigation }: any) {
   };
 
   const handleVerifyOTP = async () => {
-    const code = otp;
+    const code = otp.trim();
 
-    if (code.length !== 6) {
-      Alert.alert(t('auth.invalid_otp_title'), t('auth.enter_6_digits'));
+    if (isTestNum) {
+      if (code !== '1234' && code !== '123') {
+        Alert.alert(t('auth.invalid_otp_title', 'Invalid OTP'), 'Please enter test OTP: 1234');
+        return;
+      }
+    } else if (code.length !== 4) {
+      Alert.alert(t('auth.invalid_otp_title', 'Invalid OTP'), 'Please enter the 4-digit verification code.');
       return;
     }
 
     setLoading(true);
 
     try {
-      const confirmation = authService.getConfirmationResult();
-      if (!confirmation) {
-        Alert.alert(
-          t('auth.session_expired', 'Session Expired'),
-          'Your verification session has expired. Please go back and re-enter your mobile number to get a new code.',
-          [
-            {
-              text: 'Go to Login',
-              onPress: () => navigation.goBack(),
-            },
-          ]
-        );
-        return;
-      }
-      const { isNewUser } = await authService.verifyOTP(confirmation, code);
+      const { isNewUser } = await authService.verifyOTP(phoneNumber, code);
 
       try {
         if (isNewUser) {
@@ -108,17 +102,19 @@ export default function OTPScreen({ route, navigation }: any) {
     } catch (error: any) {
       console.error('OTP Verification Error:', error);
       const msg = (error.message || '').toLowerCase();
-      const isInvalidCode = error.code === 'auth/invalid-verification-code' || 
-                            msg.includes('otp') || 
-                            msg.includes('code') || 
-                            msg.includes('invalid') || 
-                            msg.includes('incorrect') ||
-                            msg.includes('verification');
-      
+      const isInvalidCode = error.code === 'auth/invalid-verification-code' ||
+        msg.includes('otp') ||
+        msg.includes('code') ||
+        msg.includes('invalid') ||
+        msg.includes('incorrect') ||
+        msg.includes('wrong');
+
       Alert.alert(
         isInvalidCode ? t('auth.invalid_otp_title', 'Wrong OTP') : "Error During Sign In",
-        isInvalidCode 
-          ? t('auth.invalid_otp_retry', 'Wrong OTP entered. Please check the code and try again.')
+        isInvalidCode
+          ? (isTestNum
+            ? 'Invalid test code. Please use 123 or 1234.'
+            : t('auth.invalid_otp_retry', 'Wrong OTP entered. Please check the code and try again.'))
           : (error.message || "An unexpected error occurred. Please try again."),
         [{ text: "OK" }]
       );
@@ -127,7 +123,9 @@ export default function OTPScreen({ route, navigation }: any) {
     }
   };
 
-  const otpArray = Array(6).fill('');
+  // 4-digit OTP array
+  const otpArray = Array(4).fill('');
+  const isButtonEnabled = isTestNum ? otp.length >= 3 : otp.length === 4;
 
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
@@ -135,13 +133,13 @@ export default function OTPScreen({ route, navigation }: any) {
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         {/* Navigation Bar */}
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, height: 60 }}>
-          <TouchableOpacity 
-            onPress={() => navigation.goBack()} 
-            style={{ 
-              width: 36, 
-              height: 36, 
-              justifyContent: 'center', 
-              alignItems: 'center', 
+          <TouchableOpacity
+            onPress={() => navigation.goBack()}
+            style={{
+              width: 36,
+              height: 36,
+              justifyContent: 'center',
+              alignItems: 'center',
               borderRadius: 18,
               backgroundColor: '#f8fafc'
             }}
@@ -155,8 +153,8 @@ export default function OTPScreen({ route, navigation }: any) {
           keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
           style={{ flex: 1 }}
         >
-          <ScrollView 
-            contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 28, paddingTop: 10, paddingBottom: 40 }} 
+          <ScrollView
+            contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 28, paddingTop: 10, paddingBottom: 40 }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
@@ -166,8 +164,11 @@ export default function OTPScreen({ route, navigation }: any) {
                 Verify mobile
               </Text>
               <Text style={{ fontSize: 15, color: '#475569', lineHeight: 22, fontWeight: '400' }}>
-                We've sent a 6-digit verification code to the number{' '}
+                We've sent a 4-digit verification code to the number{' '}
                 <Text style={{ fontWeight: '700', color: '#0f172a' }}>{phoneNumber}</Text>
+                {isTestNum && (
+                  <Text style={{ color: '#059669', fontWeight: '600' }}> (Test account: use OTP 1234)</Text>
+                )}
               </Text>
             </View>
 
@@ -175,7 +176,7 @@ export default function OTPScreen({ route, navigation }: any) {
             <TouchableOpacity
               activeOpacity={1}
               onPress={() => inputRef.current?.focus()}
-              style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32, width: '100%' }}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32, width: '100%', paddingHorizontal: 12 }}
             >
               {otpArray.map((_, index) => {
                 const char = otp[index] || '';
@@ -184,9 +185,9 @@ export default function OTPScreen({ route, navigation }: any) {
                   <View
                     key={index}
                     style={{
-                      width: 44,
-                      height: 56,
-                      borderRadius: 12,
+                      width: 58,
+                      height: 64,
+                      borderRadius: 14,
                       borderWidth: isFocused ? 2 : 1.5,
                       borderColor: isFocused ? '#0035a0' : '#e2e8f0',
                       backgroundColor: '#f8fafc',
@@ -194,11 +195,11 @@ export default function OTPScreen({ route, navigation }: any) {
                       alignItems: 'center',
                     }}
                   >
-                    <Text style={{ fontSize: 22, fontWeight: '700', color: '#0f172a' }}>
+                    <Text style={{ fontSize: 24, fontWeight: '700', color: '#0f172a' }}>
                       {char}
                     </Text>
                     {isFocused && (
-                      <View style={{ position: 'absolute', bottom: 10, width: 14, height: 2, backgroundColor: '#0035a0', borderRadius: 1 }} />
+                      <View style={{ position: 'absolute', bottom: 10, width: 16, height: 2, backgroundColor: '#0035a0', borderRadius: 1 }} />
                     )}
                   </View>
                 );
@@ -210,22 +211,22 @@ export default function OTPScreen({ route, navigation }: any) {
               ref={inputRef}
               value={otp}
               onChangeText={(val) => {
-                const cleaned = val.replace(/[^0-9]/g, '');
+                const cleaned = val.replace(/[^0-9]/g, '').slice(0, 4);
                 setOtp(cleaned);
               }}
               keyboardType="number-pad"
-              maxLength={6}
+              maxLength={4}
               style={{ position: 'absolute', opacity: 0, width: 0, height: 0 }}
             />
 
             {/* Submit Action Button */}
             <TouchableOpacity
               onPress={handleVerifyOTP}
-              disabled={loading || otp.length !== 6}
+              disabled={loading || !isButtonEnabled}
               style={{
                 height: 54,
                 borderRadius: 12,
-                backgroundColor: otp.length === 6 && !loading ? '#0035a0' : '#f1f5f9',
+                backgroundColor: isButtonEnabled && !loading ? '#0035a0' : '#f1f5f9',
                 justifyContent: 'center',
                 alignItems: 'center',
               }}
@@ -233,7 +234,7 @@ export default function OTPScreen({ route, navigation }: any) {
               {loading ? (
                 <ActivityIndicator color="white" />
               ) : (
-                <Text style={{ color: otp.length === 6 ? '#ffffff' : '#94a3b8', fontWeight: '700', fontSize: 16 }}>
+                <Text style={{ color: isButtonEnabled ? '#ffffff' : '#94a3b8', fontWeight: '700', fontSize: 16 }}>
                   Verify & Continue
                 </Text>
               )}

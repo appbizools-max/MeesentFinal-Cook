@@ -389,8 +389,8 @@ class LeadService {
         if (!business || !business.id) return null;
 
         const pId = (business.planId || business.plan || '').toLowerCase();
-        // Guarantee applies to paid plans (big, small, growth, or any non-free plan)
-        if (!pId || pId === 'free') {
+        // Guarantee applies to paid plans (big, small, growth), but Profile Maintenance Plan has NO guaranteed leads
+        if (!pId || pId === 'free' || pId === 'maintenance') {
           return null;
         }
 

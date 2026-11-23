@@ -8,6 +8,7 @@ import {
   Animated,
   Dimensions,
   ScrollView,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -166,6 +167,11 @@ export default function JobsSidebar({ visible, onClose, navigation }: SidebarPro
                   <View style={styles.activeIndicatorDot} />
                 </TouchableOpacity>
 
+                <Image
+                  source={require('../../assets/main logo.png')}
+                  style={{ width: 36, height: 36, resizeMode: 'contain' }}
+                />
+
                 <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
                   <Ionicons name="close-outline" size={22} color="#475569" />
                 </TouchableOpacity>
@@ -249,8 +255,12 @@ export default function JobsSidebar({ visible, onClose, navigation }: SidebarPro
               </TouchableOpacity>
 
               <View style={styles.footerContainer}>
-                <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.1.8'}</Text>
-                <Text style={styles.brandText}>Messent App</Text>
+                <Image
+                  source={require('../../assets/main logo.png')}
+                  style={{ width: 32, height: 32, resizeMode: 'contain', marginBottom: 6 }}
+                />
+                <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.3.0'}</Text>
+                <Text style={styles.brandText}>Meesent App</Text>
               </View>
             </View>
           </SafeAreaView>

@@ -329,9 +329,10 @@ export function getPlanScore(biz: any): number {
   const now = new Date();
   const hasExpiry = biz.planExpiry ? (biz.planExpiry.toDate ? biz.planExpiry.toDate() : new Date(biz.planExpiry)) : null;
   const isPlanActive = hasExpiry && hasExpiry > now;
-  if (biz.planId === 'big' && isPlanActive) return 4;
-  if (biz.planId === 'small' && isPlanActive) return 3;
-  if (biz.plan === 'growth' || biz.isBoosted === true) return 2;
+  if (biz.planId === 'big' && isPlanActive) return 5;
+  if (biz.planId === 'small' && isPlanActive) return 4;
+  if (biz.plan === 'growth' || biz.isBoosted === true) return 3;
+  if (biz.planId === 'maintenance' && isPlanActive) return 2;
   return 1;
 }
 
@@ -346,18 +347,22 @@ export function getPriorityScore(biz: any): number {
 export function getTierBadgeInfo(biz: any) {
   const score = getPriorityScore(biz);
   switch (score) {
+    case 1005:
+      return { emoji: '🥇', name: 'Local Big Plan', score: 1005, color: '#b45309', bg: '#fef3c7', borderColor: '#fde68a' };
     case 1004:
-      return { emoji: '🥇', name: 'Local Big Plan', score: 1004, color: '#b45309', bg: '#fef3c7', borderColor: '#fde68a' };
+      return { emoji: '🥈', name: 'Local Small Plan', score: 1004, color: '#334155', bg: '#f1f5f9', borderColor: '#cbd5e1' };
     case 1003:
-      return { emoji: '🥈', name: 'Local Small Plan', score: 1003, color: '#334155', bg: '#f1f5f9', borderColor: '#cbd5e1' };
+      return { emoji: '🥉', name: 'Local Boosted Plan', score: 1003, color: '#9a3412', bg: '#ffedd5', borderColor: '#fed7aa' };
     case 1002:
-      return { emoji: '🥉', name: 'Local Boosted Plan', score: 1002, color: '#9a3412', bg: '#ffedd5', borderColor: '#fed7aa' };
+      return { emoji: '🏅', name: 'Local Maintenance Plan', score: 1002, color: '#0f766e', bg: '#ccfbf1', borderColor: '#99f6e4' };
     case 1001:
       return null;
+    case 5:
+      return { emoji: '5️⃣', name: 'Non-Local Big Plan', score: 5, color: '#6b21a8', bg: '#f3e8ff', borderColor: '#d8b4fe' };
     case 4:
-      return { emoji: '5️⃣', name: 'Non-Local Big Plan', score: 4, color: '#6b21a8', bg: '#f3e8ff', borderColor: '#d8b4fe' };
-    case 3:
-      return { emoji: '6️⃣', name: 'Non-Local Small Plan', score: 3, color: '#0369a1', bg: '#e0f2fe', borderColor: '#7dd3fc' };
+      return { emoji: '6️⃣', name: 'Non-Local Small Plan', score: 4, color: '#0369a1', bg: '#e0f2fe', borderColor: '#7dd3fc' };
+    case 2:
+      return { emoji: '7️⃣', name: 'Non-Local Maintenance Plan', score: 2, color: '#0f766e', bg: '#ccfbf1', borderColor: '#99f6e4' };
     default:
       return null;
   }

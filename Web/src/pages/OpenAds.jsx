@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import {
-  Search, Image as ImageIcon, MapPin, Calendar, Link2, CreditCard,
+  Search, Image as ImageIcon, MapPin,
   Plus, X, Loader2, Upload, AlertCircle, ChevronDown, Check
 } from 'lucide-react';
 import {
@@ -11,6 +11,26 @@ import {
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '../services/firebase';
 import { toast } from 'react-hot-toast';
+import { PINCODES } from '../data/pincodes';
+
+const INDIAN_STATES = [
+  'Telangana',
+  'Andhra Pradesh',
+  'Karnataka',
+  'Tamil Nadu',
+  'Maharashtra',
+  'Kerala',
+  'Gujarat',
+  'Delhi',
+  'Uttar Pradesh',
+  'West Bengal',
+  'Rajasthan',
+  'Madhya Pradesh',
+  'Bihar',
+  'Punjab',
+  'Haryana',
+  'Odisha'
+];
 
 export const OpenAds = () => {
   const location = useLocation();
@@ -34,6 +54,24 @@ export const OpenAds = () => {
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [userSearchText, setUserSearchText] = useState('');
 
+  // Pincode Targeting State (same as in mobile app)
+  const [selectedPincodes, setSelectedPincodes] = useState([]);
+  const [pincodeQuery, setPincodeQuery] = useState('');
+  const [pincodeSuggestions, setPincodeSuggestions] = useState([]);
+  const [showPincodeSuggestions, setShowPincodeSuggestions] = useState(false);
+  const [pincodeStateFilter, setPincodeStateFilter] = useState('ALL');
+  const suggestionsBoxRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (suggestionsBoxRef.current && !suggestionsBoxRef.current.contains(event.target)) {
+        setShowPincodeSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -47,6 +85,84 @@ export const OpenAds = () => {
     userId: 'system', // Default is System/Admin
     status: 'active'
   });
+
+  // Derive unique districts from PINCODES based on targetState (or all)
+  const availableDistricts = useMemo(() => {
+    const dSet = new Set();
+    const stateFilter = (form.targetState || '').trim().toLowerCase();
+    for (let i = 0; i < PINCODES.length; i++) {
+      const item = PINCODES[i];
+      if (!stateFilter || (item.state && item.state.trim().toLowerCase() === stateFilter)) {
+        if (item.city) {
+          dSet.add(item.city.trim().toUpperCase());
+        }
+      }
+    }
+    return Array.from(dSet).sort((a, b) => a.localeCompare(b));
+  }, [form.targetState]);
+
+  // Autocomplete pincode suggestions (optimized for fast response)
+  useEffect(() => {
+    if (!pincodeQuery.trim()) {
+      setPincodeSuggestions([]);
+      return;
+    }
+    const q = pincodeQuery.toLowerCase().trim();
+    const stFilter = (pincodeStateFilter || '').toLowerCase().trim();
+
+    const matches = [];
+    for (let i = 0; i < PINCODES.length; i++) {
+      const item = PINCODES[i];
+      if (stFilter && stFilter !== 'all') {
+        const itemSt = (item.state || '').toLowerCase().trim();
+        if (itemSt !== stFilter) continue;
+      }
+
+      const match =
+        item.pincode.startsWith(q) ||
+        (item.city && item.city.toLowerCase().includes(q)) ||
+        (item.area && item.area.toLowerCase().includes(q));
+
+      if (match) {
+        matches.push(item);
+        if (matches.length >= 12) break;
+      }
+    }
+    setPincodeSuggestions(matches);
+  }, [pincodeQuery, pincodeStateFilter]);
+
+  const handleAddPincode = (pincode) => {
+    const clean = String(pincode).trim();
+    if (clean && !selectedPincodes.includes(clean)) {
+      setSelectedPincodes(prev => [...prev, clean]);
+    }
+    setPincodeQuery('');
+    setShowPincodeSuggestions(false);
+  };
+
+  const handleRemovePincode = (pincodeToRemove) => {
+    setSelectedPincodes(prev => prev.filter(p => p !== pincodeToRemove));
+  };
+
+  const handleAddCustomPincode = () => {
+    if (pincodeQuery.trim()) {
+      const parts = pincodeQuery.split(',').map(s => s.trim()).filter(Boolean);
+      parts.forEach(p => {
+        if (p && !selectedPincodes.includes(p)) {
+          setSelectedPincodes(prev => [...prev, p]);
+        }
+      });
+      setPincodeQuery('');
+      setShowPincodeSuggestions(false);
+    }
+  };
+
+  const handlePincodeKeyDown = (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      handleAddCustomPincode();
+    }
+  };
 
   useEffect(() => {
     // Sync activeTab and form sourceApp if the URL changes
@@ -124,8 +240,28 @@ export const OpenAds = () => {
       let pincodes = [];
       let pincode = '';
       if (form.targetType === 'pincode') {
-        pincodes = form.pincodeInput.split(',').map(p => p.trim()).filter(Boolean);
+        pincodes = selectedPincodes;
+        if (pincodes.length === 0 && form.pincodeInput.trim()) {
+          pincodes = form.pincodeInput.split(',').map(p => p.trim()).filter(Boolean);
+        }
+        if (pincodes.length === 0) {
+          toast.error('Please select or add at least one target pincode');
+          setUploading(false);
+          return;
+        }
         pincode = pincodes[0] || '';
+      } else if (form.targetType === 'district') {
+        if (!form.targetDistrict) {
+          toast.error('Please select a target district/city');
+          setUploading(false);
+          return;
+        }
+      } else if (form.targetType === 'state') {
+        if (!form.targetState) {
+          toast.error('Please select a target state');
+          setUploading(false);
+          return;
+        }
       }
 
       const adData = {
@@ -189,6 +325,11 @@ export const OpenAds = () => {
     setImagePreview(null);
     setUserSearchText('');
     setShowUserDropdown(false);
+    setSelectedPincodes([]);
+    setPincodeQuery('');
+    setPincodeSuggestions([]);
+    setPincodeStateFilter('ALL');
+    setShowPincodeSuggestions(false);
   };
 
   // Filter ads based on activeTab (Jobs / Services) and searchQuery
@@ -562,44 +703,197 @@ export const OpenAds = () => {
 
                   {/* Dynamic Target Inputs */}
                   {form.targetType === 'state' && (
-                    <div>
+                    <div className="col-span-2">
                       <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Target State *</label>
-                      <input
-                        type="text"
+                      <select
                         value={form.targetState}
                         onChange={(e) => setForm(prev => ({ ...prev, targetState: e.target.value }))}
-                        className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-bold text-slate-900 text-sm"
-                        placeholder="e.g. Maharashtra"
+                        className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-bold text-slate-900 text-sm cursor-pointer"
                         required
-                      />
+                      >
+                        <option value="">Select State</option>
+                        <option value="Telangana">Telangana</option>
+                        <option value="Andhra Pradesh">Andhra Pradesh</option>
+                        {INDIAN_STATES.filter(s => s !== 'Telangana' && s !== 'Andhra Pradesh').map(s => (
+                          <option key={s} value={s}>{s}</option>
+                        ))}
+                      </select>
                     </div>
                   )}
 
                   {form.targetType === 'district' && (
-                    <div>
-                      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Target District/City *</label>
-                      <input
-                        type="text"
-                        value={form.targetDistrict}
-                        onChange={(e) => setForm(prev => ({ ...prev, targetDistrict: e.target.value }))}
-                        className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-bold text-slate-900 text-sm"
-                        placeholder="e.g. Pune"
-                        required
-                      />
+                    <div className="col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Filter By State</label>
+                        <select
+                          value={form.targetState}
+                          onChange={(e) => setForm(prev => ({ ...prev, targetState: e.target.value, targetDistrict: '' }))}
+                          className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 font-bold text-slate-900 text-sm cursor-pointer"
+                        >
+                          <option value="">All States</option>
+                          <option value="Telangana">Telangana</option>
+                          <option value="Andhra Pradesh">Andhra Pradesh</option>
+                          {INDIAN_STATES.filter(s => s !== 'Telangana' && s !== 'Andhra Pradesh').map(s => (
+                            <option key={s} value={s}>{s}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Target District / City *</label>
+                        <select
+                          value={form.targetDistrict}
+                          onChange={(e) => setForm(prev => ({ ...prev, targetDistrict: e.target.value }))}
+                          className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 font-bold text-slate-900 text-sm cursor-pointer"
+                          required
+                        >
+                          <option value="">Select District</option>
+                          {availableDistricts.map(dist => (
+                            <option key={dist} value={dist}>{dist}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   )}
 
                   {form.targetType === 'pincode' && (
-                    <div>
-                      <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Target Pincode(s) *</label>
-                      <input
-                        type="text"
-                        value={form.pincodeInput}
-                        onChange={(e) => setForm(prev => ({ ...prev, pincodeInput: e.target.value }))}
-                        className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-bold text-slate-900 text-sm"
-                        placeholder="e.g. 411001, 411002"
-                        required
-                      />
+                    <div className="col-span-2 space-y-3.5 bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {/* State Dropdown Filter */}
+                        <div>
+                          <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-1.5">
+                            Target State
+                          </label>
+                          <select
+                            value={pincodeStateFilter}
+                            onChange={(e) => setPincodeStateFilter(e.target.value)}
+                            className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl focus:border-blue-500 font-semibold text-slate-900 text-xs cursor-pointer shadow-2xs"
+                          >
+                            <option value="ALL">All States</option>
+                            <option value="TELANGANA">Telangana</option>
+                            <option value="ANDHRA PRADESH">Andhra Pradesh</option>
+                            {INDIAN_STATES.filter(s => s !== 'Telangana' && s !== 'Andhra Pradesh').map(s => (
+                              <option key={s} value={s.toUpperCase()}>{s}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        {/* Pincode Search & Auto-Suggest */}
+                        <div className="sm:col-span-2 relative">
+                          <label className="block text-xs font-black text-slate-500 uppercase tracking-wider mb-1.5">
+                            Search Pincode / Area / City *
+                          </label>
+                          <div className="flex gap-2">
+                            <div className="relative flex-1">
+                              <input
+                                type="text"
+                                value={pincodeQuery}
+                                onChange={(e) => {
+                                  setPincodeQuery(e.target.value);
+                                  setShowPincodeSuggestions(true);
+                                }}
+                                onFocus={() => setShowPincodeSuggestions(true)}
+                                onKeyDown={handlePincodeKeyDown}
+                                placeholder="Search pincode or area (e.g. 500001, Abids)..."
+                                className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl focus:border-blue-500 font-semibold text-slate-900 text-xs shadow-2xs"
+                              />
+                              {pincodeQuery && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPincodeQuery('');
+                                    setShowPincodeSuggestions(false);
+                                  }}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                >
+                                  <X size={14} />
+                                </button>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={handleAddCustomPincode}
+                              className="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors shrink-0 shadow-2xs cursor-pointer"
+                            >
+                              + Add
+                            </button>
+                          </div>
+
+                          {/* Autocomplete Suggestions Dropdown (Same as Mobile App) */}
+                          {showPincodeSuggestions && pincodeSuggestions.length > 0 && (
+                            <div 
+                              ref={suggestionsBoxRef}
+                              className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto z-50 divide-y divide-slate-100"
+                            >
+                              {pincodeSuggestions.map((item, idx) => (
+                                <button
+                                  key={`${item.pincode}-${idx}`}
+                                  type="button"
+                                  onClick={() => handleAddPincode(item.pincode)}
+                                  className="w-full px-3.5 py-2.5 text-left hover:bg-blue-50 flex items-center justify-between text-xs transition-colors cursor-pointer group"
+                                >
+                                  <div className="flex items-center gap-2 truncate pr-2">
+                                    <MapPin className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0" />
+                                    <span className="font-bold text-slate-900">{item.pincode}</span>
+                                    <span className="text-slate-500 truncate">- {item.area}, {item.city}</span>
+                                  </div>
+                                  <span className="text-[10px] font-semibold text-slate-400 uppercase shrink-0">{item.state}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Targeted Pincodes Chips Container */}
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Targeted Pincodes ({selectedPincodes.length})</span>
+                          </span>
+                          {selectedPincodes.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedPincodes([])}
+                              className="text-[11px] text-rose-600 hover:text-rose-700 font-bold cursor-pointer"
+                            >
+                              Clear All
+                            </button>
+                          )}
+                        </div>
+
+                        {selectedPincodes.length === 0 ? (
+                          <div className="p-3 bg-white border border-dashed border-slate-200 rounded-xl text-center text-xs text-slate-400">
+                            No pincodes added yet. Search or enter 6-digit pincode above.
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 bg-white rounded-xl border border-slate-200">
+                            {selectedPincodes.map((pin) => {
+                              const detail = PINCODES.find(p => p.pincode === pin);
+                              return (
+                                <span
+                                  key={pin}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-lg text-xs font-bold shadow-2xs"
+                                >
+                                  <span className="text-blue-700 font-mono">{pin}</span>
+                                  {detail && (
+                                    <span className="text-[10px] text-slate-500 font-normal">
+                                      ({detail.city})
+                                    </span>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemovePincode(pin)}
+                                    className="text-slate-400 hover:text-rose-600 p-0.5 rounded transition-colors cursor-pointer"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
 

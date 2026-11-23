@@ -58,6 +58,20 @@ const PLANS = [
     ]
   },
   {
+    id: 'maintenance',
+    name: 'Pro Plan',
+    price: 199,
+    color: '#0d9488',
+    icon: 'shield-star',
+    features: [
+      { text: 'Profile Maintenance boost', icon: 'checkmark-circle' },
+      { text: 'Search visibility', icon: 'checkmark-circle' },
+      { text: 'Recommended symbol', icon: 'checkmark-circle', badge: 'star' },
+      { text: 'No guaranteed leads', icon: 'close-circle', color: '#ef4444' },
+      { text: 'Standard support', icon: 'checkmark-circle' },
+    ]
+  },
+  {
     id: 'free',
     name: 'Free Plan',
     price: 0,
@@ -80,6 +94,7 @@ const DURATIONS = [
   { id: 'small_1', planId: 'small', months: 1, price: 499, oldPrice: 499, save: '0%', monthly: 499, label: 'Starter', color: '#f97316' },
   { id: 'small_6', planId: 'small', months: 6, price: 2899, oldPrice: 2994, save: '3%', monthly: 483, label: '', color: '#f97316' },
   { id: 'small_12', planId: 'small', months: 12, price: 5699, oldPrice: 5988, save: '4%', monthly: 475, label: '', color: '#f97316' },
+  { id: 'maintenance_1', planId: 'maintenance', months: 1, price: 199, oldPrice: 199, save: '0%', monthly: 199, label: 'Monthly Only', color: '#0d9488' },
   { id: 'free_1', planId: 'free', months: 1, price: 0, oldPrice: 0, save: '0%', monthly: 0, label: 'Free', color: '#64748b' },
 ];
 
@@ -91,6 +106,8 @@ const buildDynamicPlansAndDurations = (pricingData: any) => {
   const smallMonthly = Number(pricingData?.smallPlan?.monthly || 499);
   const smallSix = Number(pricingData?.smallPlan?.sixMonths || 2899);
   const smallYearly = Number(pricingData?.smallPlan?.yearly || 5699);
+
+  const maintenanceMonthly = Number(pricingData?.maintenancePlan?.monthly || pricingData?.maintenanceMonthly || 199);
 
   const dynamicPlans = [
     {
@@ -123,6 +140,20 @@ const buildDynamicPlansAndDurations = (pricingData: any) => {
         { text: 'Guaranteed leads', icon: 'checkmark-circle', tag: 'Guarantee' },
         { text: 'Customer support', icon: 'checkmark-circle', tag: 'Priority' },
         { text: 'Free Job Posting', icon: 'briefcase', tag: 'Free' },
+      ]
+    },
+    {
+      id: 'maintenance',
+      name: 'Pro Plan',
+      price: maintenanceMonthly,
+      color: '#0d9488',
+      icon: 'shield-star',
+      features: [
+        { text: 'Profile Maintenance boost', icon: 'checkmark-circle' },
+        { text: 'Search visibility', icon: 'checkmark-circle' },
+        { text: 'Recommended symbol', icon: 'checkmark-circle', badge: 'star' },
+        { text: 'No guaranteed leads', icon: 'close-circle', color: '#ef4444' },
+        { text: 'Standard support', icon: 'checkmark-circle' },
       ]
     },
     {
@@ -214,6 +245,17 @@ const buildDynamicPlansAndDurations = (pricingData: any) => {
       monthly: Math.round(smallYearly / 12),
       label: '',
       color: '#f97316'
+    },
+    {
+      id: 'maintenance_1',
+      planId: 'maintenance',
+      months: 1,
+      price: maintenanceMonthly,
+      oldPrice: maintenanceMonthly,
+      save: '0%',
+      monthly: maintenanceMonthly,
+      label: 'Monthly Only',
+      color: '#0d9488'
     },
     {
       id: 'free_1',
@@ -837,7 +879,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
                               </View>
                             </View>
                             <Text style={styles.activePlanDesc}>
-                              {activeBusiness.businessName} • {activeBusiness.planId === 'big' ? 'Premium Plan' : activeBusiness.planId === 'small' ? 'Smart Plan' : `${(activeBusiness.planId || activeBusiness.plan || 'Upgrade').toUpperCase()} Plan`}
+                              {activeBusiness.businessName} • {activeBusiness.planId === 'big' ? 'Premium Plan' : activeBusiness.planId === 'small' ? 'Smart Plan' : activeBusiness.planId === 'maintenance' ? 'Pro Plan' : `${(activeBusiness.planId || activeBusiness.plan || 'Upgrade').toUpperCase()} Plan`}
                             </Text>
                           </View>
                         </View>
@@ -884,94 +926,138 @@ export default function SelectPlanScreen({ route, navigation }: any) {
                         </View>
                       </View>
 
-                      <View style={styles.planCardRow}>
-                        {plansList.filter(p => p.id !== 'free').map(plan => (
-                          <TouchableOpacity
-                            key={plan.id}
-                            style={[
-                              styles.planCard,
-                              { borderColor: selectedPlanId === plan.id ? plan.color : '#f1f5f9' },
-                              selectedPlanId === plan.id && { borderWidth: 2 },
-                            ]}
-                            disabled={hasActivePlan}
-                            onPress={() => {
-                              setSelectedPlanId(plan.id);
-                              const firstDuration = durationsList.find(d => d.planId === plan.id);
-                              if (firstDuration) setSelectedDurationId(firstDuration.id);
-                            }}
-                          >
-                            {hasActivePlan ? (
-                              <View style={[styles.popularRibbon, { backgroundColor: '#64748b' }]}>
-                                <Text style={styles.popularRibbonText}>LOCKED</Text>
-                              </View>
-                            ) : plan.mostPopular ? (
-                              <View style={styles.popularRibbon}>
-                                <Text style={styles.popularRibbonText}>POPULAR</Text>
-                              </View>
-                            ) : null}
+                      {/* 2x2 Plan Cards Grid */}
+                      <View style={styles.planGridContainer}>
+                        {/* Top Row: Premium Plan & Smart Plan side-by-side */}
+                        <View style={styles.planGridRow}>
+                          {[
+                            plansList.find(p => p.id === 'big') || plansList[0],
+                            plansList.find(p => p.id === 'small') || plansList[1]
+                          ].filter(Boolean).map(plan => {
+                            const isSelected = selectedPlanId === plan.id;
+                            return (
+                              <TouchableOpacity
+                                key={plan.id}
+                                style={[
+                                  styles.gridPlanCard,
+                                  { borderColor: isSelected ? plan.color : '#e2e8f0' },
+                                  isSelected && { borderWidth: 2, backgroundColor: plan.color + '06' },
+                                ]}
+                                disabled={hasActivePlan}
+                                activeOpacity={0.8}
+                                onPress={() => {
+                                  setSelectedPlanId(plan.id);
+                                  const firstDuration = durationsList.find(d => d.planId === plan.id);
+                                  if (firstDuration) setSelectedDurationId(firstDuration.id);
+                                }}
+                              >
+                                {hasActivePlan ? (
+                                  <View style={[styles.popularRibbon, { backgroundColor: '#64748b' }]}>
+                                    <Text style={styles.popularRibbonText}>LOCKED</Text>
+                                  </View>
+                                ) : plan.mostPopular ? (
+                                  <View style={[styles.popularRibbon, { backgroundColor: plan.color }]}>
+                                    <Text style={styles.popularRibbonText}>POPULAR</Text>
+                                  </View>
+                                ) : null}
 
-                            <View style={styles.planHeader}>
-                              <View style={[styles.planIconCircle, { backgroundColor: plan.color + '15' }]}>
-                                <MaterialCommunityIcons name={plan.icon as any} size={18} color={plan.color} />
-                              </View>
-                              <View style={{ marginLeft: 8, flex: 1 }}>
-                                <Text style={styles.planName} numberOfLines={1}>{plan.name}</Text>
-                                <Text style={styles.planPrice}>
-                                  <Text style={{ color: plan.color, fontWeight: '900', fontSize: 16 }}>₹{plan.price}</Text>
-                                  <Text style={{ color: '#94a3b8', fontSize: 9 }}>/mo</Text>
-                                </Text>
-                              </View>
-                            </View>
-
-                            <View style={styles.featureList}>
-                              {plan.features.map((f, i) => (
-                                <View key={i} style={styles.featureRow}>
-                                  <Ionicons name={f.icon as any} size={11} color={f.color || (plan.color + '80')} />
-                                  <Text style={styles.featureText} numberOfLines={1}>{f.text}</Text>
+                                <View style={styles.gridPlanHeader}>
+                                  <View style={[styles.planIconCircle, { backgroundColor: plan.color + '15', width: 38, height: 38, borderRadius: 12 }]}>
+                                    <MaterialCommunityIcons name={plan.icon as any} size={20} color={plan.color} />
+                                  </View>
+                                  <View style={[styles.gridRadio, isSelected && { borderColor: plan.color }]}>
+                                    {isSelected && <View style={[styles.gridRadioInner, { backgroundColor: plan.color }]} />}
+                                  </View>
                                 </View>
-                              ))}
-                            </View>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
 
-                      {/* Free Plan standalone selection */}
-                      <TouchableOpacity
-                        style={[
-                          styles.freePlanCard,
-                          selectedPlanId === 'free' && styles.freePlanCardActive,
-                        ]}
-                        disabled={hasActivePlan}
-                        onPress={() => {
-                          setSelectedPlanId('free');
-                          const firstDuration = durationsList.find(d => d.planId === 'free');
-                          if (firstDuration) setSelectedDurationId(firstDuration.id);
-                        }}
-                      >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <View style={[styles.planIconCircle, { backgroundColor: '#f1f5f9', width: 36, height: 36, borderRadius: 10 }]}>
-                            <Ionicons name="gift-outline" size={18} color="#64748b" />
-                          </View>
-                          <View>
-                            <Text style={{ fontSize: 13, fontWeight: '900', color: '#1e293b' }}>Standard Free Listing</Text>
-                            <Text style={{ fontSize: 10, color: '#64748b', marginTop: 1 }}>Basic visibility without priority boost</Text>
-                          </View>
+                                <View style={styles.gridPlanInfo}>
+                                  <Text style={styles.gridPlanName} numberOfLines={1}>{plan.name}</Text>
+                                  <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 2 }}>
+                                    <Text style={[styles.gridPlanPrice, { color: plan.color }]}>₹{plan.price}</Text>
+                                    <Text style={styles.gridPlanPeriod}>/mo</Text>
+                                  </View>
+                                </View>
+
+                                <View style={styles.gridDivider} />
+
+                                <View style={styles.featureList}>
+                                  {plan.features.map((f: any, i: number) => (
+                                    <View key={i} style={styles.featureRow}>
+                                      <Ionicons name={f.icon as any} size={11} color={f.color || (plan.color + '90')} />
+                                      <Text style={styles.featureText} numberOfLines={1}>{f.text}</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
                         </View>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          {hasActivePlan ? (
-                            <View style={[styles.miniStatusBadge, { backgroundColor: '#f1f5f9' }]}>
-                              <Text style={[styles.miniStatusText, { color: '#64748b' }]}>LOCKED</Text>
-                            </View>
-                          ) : (
-                            <>
-                              <Text style={{ fontSize: 13, fontWeight: '900', color: '#64748b' }}>₹0</Text>
-                              <View style={[styles.radioCircle, { marginRight: 0, width: 20, height: 20, borderRadius: 10 }]}>
-                                {selectedPlanId === 'free' && <View style={[styles.radioInner, { width: 10, height: 10, borderRadius: 5 }]} />}
-                              </View>
-                            </>
-                          )}
+
+                        {/* Bottom Row: Pro Plan & Free Plan side-by-side */}
+                        <View style={styles.planGridRow}>
+                          {[
+                            plansList.find(p => p.id === 'maintenance') || plansList[2],
+                            plansList.find(p => p.id === 'free') || plansList[3]
+                          ].filter(Boolean).map(plan => {
+                            const isSelected = selectedPlanId === plan.id;
+                            return (
+                              <TouchableOpacity
+                                key={plan.id}
+                                style={[
+                                  styles.gridPlanCard,
+                                  { borderColor: isSelected ? plan.color : '#e2e8f0' },
+                                  isSelected && { borderWidth: 2, backgroundColor: plan.color + '06' },
+                                ]}
+                                disabled={hasActivePlan}
+                                activeOpacity={0.8}
+                                onPress={() => {
+                                  setSelectedPlanId(plan.id);
+                                  const firstDuration = durationsList.find(d => d.planId === plan.id);
+                                  if (firstDuration) setSelectedDurationId(firstDuration.id);
+                                }}
+                              >
+                                {hasActivePlan ? (
+                                  <View style={[styles.popularRibbon, { backgroundColor: '#64748b' }]}>
+                                    <Text style={styles.popularRibbonText}>LOCKED</Text>
+                                  </View>
+                                ) : null}
+
+                                <View style={styles.gridPlanHeader}>
+                                  <View style={[styles.planIconCircle, { backgroundColor: plan.color + '15', width: 38, height: 38, borderRadius: 12 }]}>
+                                    <MaterialCommunityIcons name={plan.icon as any} size={20} color={plan.color} />
+                                  </View>
+                                  <View style={[styles.gridRadio, isSelected && { borderColor: plan.color }]}>
+                                    {isSelected && <View style={[styles.gridRadioInner, { backgroundColor: plan.color }]} />}
+                                  </View>
+                                </View>
+
+                                <View style={styles.gridPlanInfo}>
+                                  <Text style={styles.gridPlanName} numberOfLines={1}>{plan.name}</Text>
+                                  <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 2 }}>
+                                    <Text style={[styles.gridPlanPrice, { color: plan.color }]}>
+                                      {plan.price === 0 ? '₹0' : `₹${plan.price}`}
+                                    </Text>
+                                    <Text style={styles.gridPlanPeriod}>
+                                      {plan.price === 0 ? ' /free' : '/mo'}
+                                    </Text>
+                                  </View>
+                                </View>
+
+                                <View style={styles.gridDivider} />
+
+                                <View style={styles.featureList}>
+                                  {plan.features.map((f: any, i: number) => (
+                                    <View key={i} style={styles.featureRow}>
+                                      <Ionicons name={f.icon as any} size={11} color={f.color || (plan.color + '90')} />
+                                      <Text style={styles.featureText} numberOfLines={1}>{f.text}</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              </TouchableOpacity>
+                            );
+                          })}
                         </View>
-                      </TouchableOpacity>
+                      </View>
 
                       {/* Subscription Duration */}
                       <View style={[styles.sectionHeader, { marginTop: 30 }]}>
@@ -1113,7 +1199,7 @@ export default function SelectPlanScreen({ route, navigation }: any) {
                           <View key={item.id} style={styles.historyCard}>
                             <View style={styles.historyHeader}>
                               <Text style={styles.historyPlanName}>
-                                {item.planName || (item.planId === 'big' ? 'Premium Plan' : item.planId === 'small' ? 'Smart Plan' : 'Upgrade Plan')}
+                                {item.planName || (item.planId === 'big' ? 'Premium Plan' : item.planId === 'small' ? 'Smart Plan' : item.planId === 'maintenance' ? 'Pro Plan' : 'Upgrade Plan')}
                               </Text>
                               <Text style={styles.historyPrice}>₹{item.amount}</Text>
                             </View>
@@ -1268,6 +1354,73 @@ const styles = StyleSheet.create({
   },
   gstTagText: { color: '#2563EB', fontSize: 9, fontWeight: '900', marginLeft: 4 },
 
+  planGridContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  planGridRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 12,
+  },
+  gridPlanCard: {
+    flex: 1,
+    backgroundColor: 'white',
+    borderRadius: 18,
+    padding: 12,
+    borderWidth: 1.5,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+    position: 'relative',
+  },
+  gridPlanHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  gridRadio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderColor: '#cbd5e1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridRadioInner: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  gridPlanInfo: {
+    marginBottom: 8,
+  },
+  gridPlanName: {
+    fontSize: 13,
+    fontWeight: '900',
+    color: '#1e293b',
+  },
+  gridPlanPrice: {
+    fontSize: 16,
+    fontWeight: '900',
+  },
+  gridPlanPeriod: {
+    color: '#94a3b8',
+    fontSize: 10,
+    fontWeight: '700',
+    marginLeft: 3,
+  },
+  gridDivider: {
+    height: 1,
+    backgroundColor: '#f1f5f9',
+    marginBottom: 8,
+  },
+
   planCardRow: {
     flexDirection: 'row',
     paddingHorizontal: 20,
@@ -1312,15 +1465,16 @@ const styles = StyleSheet.create({
   },
   popularRibbon: {
     position: 'absolute',
-    top: -10,
-    right: 15,
+    top: -9,
+    right: 12,
     backgroundColor: '#2563EB',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    zIndex: 10
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    zIndex: 10,
+    elevation: 3,
   },
-  popularRibbonText: { color: 'white', fontSize: 8, fontWeight: '900' },
+  popularRibbonText: { color: 'white', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 },
   planHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
   planIconCircle: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   planName: { fontSize: 14, fontWeight: '900', color: '#1e293b' },

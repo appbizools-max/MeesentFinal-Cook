@@ -482,6 +482,7 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
     const now = new Date();
     const isPremiumActive = item.planId === 'big' && item.planExpiry && new Date(item.planExpiry) > now;
     const isSmartActive = item.planId === 'small' && item.planExpiry && new Date(item.planExpiry) > now;
+    const isMaintenanceActive = item.planId === 'maintenance' && item.planExpiry && new Date(item.planExpiry) > now;
     const tierBadge = getTierBadgeInfo(item);
 
     return (
@@ -549,6 +550,12 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
                       </>
                     )}
                     {isSmartActive && (
+                      <View style={styles.recommendedBadge}>
+                        <Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} />
+                        <Text style={styles.recommendedBadgeText}>Recommended</Text>
+                      </View>
+                    )}
+                    {isMaintenanceActive && (
                       <View style={styles.recommendedBadge}>
                         <Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} />
                         <Text style={styles.recommendedBadgeText}>Recommended</Text>

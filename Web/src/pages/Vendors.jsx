@@ -1,16 +1,166 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Layout } from '../components/layout/Layout';
-import { collection, query, onSnapshot, updateDoc, doc, addDoc, orderBy, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, query, onSnapshot, updateDoc, doc, addDoc, setDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { onAuthStateChanged } from 'firebase/auth';
 import { db, auth } from '../services/firebase';
-import { CheckCircle2, XCircle, Search, ExternalLink, ShieldCheck, Clock, Plus, X, Star, Eye, Image as ImageIcon, Link2, Trash2, BarChart2 } from 'lucide-react';
+import { 
+  CheckCircle2, 
+  XCircle, 
+  Search, 
+  ExternalLink, 
+  ShieldCheck, 
+  Clock, 
+  Plus, 
+  X, 
+  Image as ImageIcon, 
+  Trash2, 
+  BarChart2,
+  Store,
+  PhoneCall,
+  Crown,
+  Calendar,
+  Check
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+import { Link } from 'react-router-dom';
+
+const VENDOR_PLANS = [
+  {
+    id: 'big',
+    name: 'Premium Plan (Big)',
+    badge: 'Popular',
+    priceText: '₹799 / mo',
+    rates: { 1: 799, 3: 2399, 6: 4599, 12: 9199 },
+    features: ['Top Search Placement', 'Trusted & Star Badges', 'Guaranteed Leads', 'Priority Customer Support', 'Free Job Posting']
+  },
+  {
+    id: 'small',
+    name: 'Smart Plan (Small)',
+    badge: 'Standard',
+    priceText: '₹499 / mo',
+    rates: { 1: 499, 3: 1499, 6: 2899, 12: 5699 },
+    features: ['Standard Search Placement', 'Recommended Star Badge', 'Guaranteed Leads', 'Priority Customer Support', 'Free Job Posting']
+  },
+  {
+    id: 'maintenance',
+    name: 'Pro Plan (Maintenance)',
+    badge: 'Basic',
+    priceText: '₹199 / mo',
+    rates: { 1: 199, 3: 599, 6: 1199, 12: 2399 },
+    features: ['Profile Maintenance Boost', 'Search Visibility', 'Standard Support']
+  },
+  {
+    id: 'free',
+    name: 'Free Tier',
+    badge: 'Free',
+    priceText: '₹0 / mo',
+    rates: { 1: 0, 3: 0, 6: 0, 12: 0 },
+    features: ['Standard Directory Listing', 'No Search Boost', 'Standard Support']
+  }
+];
+
+const getVendorPlanInfo = (vendor) => {
+  if (!vendor) return { label: 'Free Tier', badgeBg: 'bg-slate-100 text-slate-600 border-slate-200', type: 'free', planId: 'free', planName: 'Free Tier' };
+
+  const rawP = String(vendor.planId || vendor.plan || '').toLowerCase();
+  const isSmall = rawP.includes('small') || rawP.includes('starter');
+  const isMaint = rawP.includes('maintenance') || rawP.includes('pro');
+  const isBig = rawP.includes('big') || rawP.includes('popular') || rawP.includes('growth') || (!isSmall && !isMaint && rawP !== 'none' && rawP !== 'free' && rawP !== '');
+
+  const standardPlanId = isSmall ? 'small' : isMaint ? 'maintenance' : (rawP === 'free' || rawP === 'none' || !rawP) ? 'free' : 'big';
+  const planName = vendor.planName || (isSmall ? 'Smart Plan (Small)' : isMaint ? 'Pro Plan (Maintenance)' : standardPlanId === 'free' ? 'Free Tier' : 'Premium Plan (Big)');
+
+  // 1. Check if vendor opted upon registration in mobile app but hasn't had payment activated yet
+  if (vendor.subscriptionStatus === 'pending_payment' || (standardPlanId !== 'free' && !vendor.planExpiry && (vendor.totalPayable || vendor.paymentOption))) {
+    return {
+      type: 'pending_payment',
+      label: `⏳ Opted: ${planName} (Pending Payment)`,
+      badgeBg: 'bg-amber-50 text-amber-800 border-amber-300 font-bold',
+      planId: standardPlanId,
+      planName,
+      isPending: true,
+      payable: vendor.totalPayable || (isSmall ? 499 : isMaint ? 199 : 799)
+    };
+  }
+
+  // 2. Check Expiry
+  if (vendor.planExpiry && standardPlanId !== 'free') {
+    const expDate = vendor.planExpiry?.toDate ? vendor.planExpiry.toDate() : new Date(vendor.planExpiry);
+    const isExpired = !isNaN(expDate.getTime()) && expDate < new Date();
+    if (isExpired) {
+      return {
+        type: 'expired',
+        label: `⚠️ ${planName} (Expired)`,
+        badgeBg: 'bg-rose-50 text-rose-700 border-rose-200/80',
+        planId: standardPlanId,
+        planName,
+        isExpired: true,
+        expDate
+      };
+    } else {
+      return {
+        type: 'active',
+        label: `✓ ${planName}`,
+        badgeBg: isBig ? 'bg-blue-50 text-blue-700 border-blue-200/80' : isSmall ? 'bg-orange-50 text-orange-700 border-orange-200/80' : 'bg-teal-50 text-teal-700 border-teal-200/80',
+        planId: standardPlanId,
+        planName,
+        isActive: true,
+        expDate
+      };
+    }
+  }
+
+  if (standardPlanId !== 'free') {
+    return {
+      type: 'active',
+      label: `✓ ${planName}`,
+      badgeBg: 'bg-blue-50 text-blue-700 border-blue-200/80',
+      planId: standardPlanId,
+      planName,
+      isActive: true
+    };
+  }
+
+  return {
+    type: 'free',
+    label: 'Free Tier',
+    badgeBg: 'bg-slate-100 text-slate-600 border-slate-200',
+    planId: 'free',
+    planName: 'Free Tier'
+  };
+};
 
 export const Vendors = () => {
   const [vendors, setVendors] = useState([]);
-  const [payments, setPayments] = useState([]);
   const [usersMap, setUsersMap] = useState({});
   const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending_approval', 'approved', 'rejected', 'paid'
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [selectedVendor, setSelectedVendor] = useState(null);
+  const [showViewModal, setShowViewModal] = useState(false);
+
+  // Plan Assignment Modal state
+  const [showPlanModal, setShowPlanModal] = useState(false);
+  const [planVendor, setPlanVendor] = useState(null);
+  const [assigningPlan, setAssigningPlan] = useState(false);
+  const [planForm, setPlanForm] = useState({
+    planId: 'big',
+    durationMonths: 1, // 1, 3, 6, 12, or 'custom'
+    customDays: 30,
+    customExpiryDate: '',
+    amount: 799,
+    paymentMethod: 'Admin Manual Assignment',
+    notes: ''
+  });
+
+  const [newVendor, setNewVendor] = useState({
+    businessName: '',
+    ownerName: '',
+    phoneNumber: '',
+    category: '',
+    address: ''
+  });
 
   useEffect(() => {
     const unsubUsers = onSnapshot(collection(db, 'users'), (snap) => {
@@ -23,21 +173,6 @@ export const Vendors = () => {
 
     return () => unsubUsers();
   }, []);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all', 'pending_approval', 'approved', 'rejected', 'paid'
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedVendor, setSelectedVendor] = useState(null);
-  const [showViewModal, setShowViewModal] = useState(false);
-  const [adminPlanType, setAdminPlanType] = useState('big');
-  const [adminDurationMonths, setAdminDurationMonths] = useState(1);
-  const [adminPaymentDate, setAdminPaymentDate] = useState(new Date().toISOString().split('T')[0]);
-  const [newVendor, setNewVendor] = useState({
-    businessName: '',
-    ownerName: '',
-    phoneNumber: '',
-    category: '',
-    address: ''
-  });
 
   useEffect(() => {
     // 0. Enforce Auth Role checks
@@ -76,20 +211,9 @@ export const Vendors = () => {
       setLoading(false);
     });
 
-    // 2. Fetch Payments in real-time
-    const qPayments = query(collection(db, 'payments'), orderBy('createdAt', 'desc'));
-    const unsubPayments = onSnapshot(qPayments, (querySnapshot) => {
-      const pData = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setPayments(pData);
-    });
-
     return () => {
       checkRole();
       unsubscribe();
-      unsubPayments();
     };
   }, []);
 
@@ -118,31 +242,6 @@ export const Vendors = () => {
     }
   };
 
-  const updatePlan = async (vendorId, plan, durationMonths = 1, paymentDateStr = null) => {
-    try {
-      const paymentDate = paymentDateStr ? new Date(paymentDateStr) : new Date();
-      const expiryDate = new Date(paymentDate);
-      expiryDate.setMonth(expiryDate.getMonth() + parseInt(durationMonths, 10));
-
-      await updateDoc(doc(db, 'vendors', vendorId), {
-        plan: plan,
-        planId: plan,
-        planDurationMonths: parseInt(durationMonths, 10),
-        paymentDate: paymentDate.toISOString(),
-        planStartDate: paymentDate.toISOString(),
-        planExpiry: expiryDate.toISOString(),
-        status: 'approved',
-        subscriptionStatus: 'active',
-        publiclyVisible: true,
-        updatedAt: serverTimestamp()
-      });
-      toast.success(`Plan updated to ${plan.toUpperCase()} (Expires: ${expiryDate.toLocaleDateString('en-IN')})`);
-    } catch (error) {
-      console.error("Error updating plan:", error);
-      toast.error('Failed to update plan');
-    }
-  };
-
   const updateVerification = async (vendorId, status) => {
     try {
       const vendorDoc = vendors.find(v => v.id === vendorId);
@@ -151,7 +250,7 @@ export const Vendors = () => {
       const isApproved = status === 'verified' || status === 'approved';
       await updateDoc(doc(db, 'vendors', vendorId), {
         status: isApproved ? 'approved' : 'rejected',
-        publiclyVisible: isApproved // Make visible only when approved
+        publiclyVisible: isApproved
       });
 
       if (ownerId) {
@@ -160,7 +259,7 @@ export const Vendors = () => {
         });
       }
 
-      toast.success(`Vendor ${status}`);
+      toast.success(`Vendor marked as ${status}`);
     } catch (error) {
       console.error("Error updating verification status:", error);
       toast.error('Failed to update verification status');
@@ -215,731 +314,1128 @@ export const Vendors = () => {
     }
   };
 
-  const filteredVendors = vendors.filter(vendor => {
-    const matchesSearch = vendor.businessName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      vendor.ownerName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (Array.isArray(vendor.category) ? vendor.category.some(c => c.toLowerCase().includes(searchTerm.toLowerCase())) : vendor.category?.toLowerCase().includes(searchTerm.toLowerCase()));
-      
-    if (!matchesSearch) return false;
+  const handleOpenPlanModal = (vendor) => {
+    setPlanVendor(vendor);
+    const planInfo = getVendorPlanInfo(vendor);
+    const planObj = VENDOR_PLANS.find(p => p.id === planInfo.planId) || VENDOR_PLANS[0];
+    
+    // Check if vendor opted for specific duration during registration
+    let initialMonths = 1;
+    if (vendor.planDurationId) {
+      if (vendor.planDurationId.includes('12')) initialMonths = 12;
+      else if (vendor.planDurationId.includes('6')) initialMonths = 6;
+      else if (vendor.planDurationId.includes('3')) initialMonths = 3;
+    }
+    const initialAmount = vendor.totalPayable ? Number(vendor.totalPayable) : (planObj.rates[initialMonths] ?? planObj.rates[1] ?? 799);
 
-    if (statusFilter === 'pending_approval') {
-      return vendor.status === 'pending' || vendor.status === 'pending_approval' || vendor.status === 'pending_verification';
-    }
-    if (statusFilter === 'approved') {
-      return vendor.status === 'approved' || vendor.status === 'active';
-    }
-    if (statusFilter === 'paid') {
-      return (vendor.status === 'approved' || vendor.status === 'active') && vendor.plan && vendor.plan !== 'none';
-    }
-    if (statusFilter === 'rejected') {
-      return vendor.status === 'rejected';
-    }
-    return true;
-  });
-
-  const formatDate = (timestamp) => {
-    if (!timestamp) return 'N/A';
-    const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    setPlanForm({
+      planId: planInfo.planId,
+      durationMonths: initialMonths,
+      customDays: 30,
+      customExpiryDate: '',
+      amount: initialAmount,
+      paymentMethod: 'Admin Manual Assignment',
+      notes: planInfo.type === 'pending_payment' ? `Activating ${planInfo.planName} opted by vendor in app` : ''
+    });
+    setShowPlanModal(true);
   };
+
+  const handlePlanSelect = (newPlanId) => {
+    const planObj = VENDOR_PLANS.find(p => p.id === newPlanId);
+    const m = planForm.durationMonths;
+    let newAmount = 0;
+    if (newPlanId === 'free') {
+      newAmount = 0;
+    } else if (planObj && m !== 'custom' && planObj.rates[m] !== undefined) {
+      newAmount = planObj.rates[m];
+    } else if (planObj) {
+      newAmount = planObj.rates[1] || 799;
+    }
+
+    setPlanForm(prev => ({
+      ...prev,
+      planId: newPlanId,
+      amount: newAmount
+    }));
+  };
+
+  const handleDurationSelect = (months) => {
+    const planObj = VENDOR_PLANS.find(p => p.id === planForm.planId);
+    let newAmount = planForm.amount;
+    if (planForm.planId === 'free') {
+      newAmount = 0;
+    } else if (months !== 'custom' && planObj && planObj.rates[months] !== undefined) {
+      newAmount = planObj.rates[months];
+    }
+
+    setPlanForm(prev => ({
+      ...prev,
+      durationMonths: months,
+      amount: newAmount
+    }));
+  };
+
+  const calculateTargetExpiry = () => {
+    if (planForm.durationMonths === 'custom') {
+      if (planForm.customExpiryDate) {
+        return new Date(planForm.customExpiryDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      }
+      const days = Number(planForm.customDays) || 30;
+      const d = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    const months = Number(planForm.durationMonths) || 1;
+    const d = new Date(Date.now() + months * 30 * 24 * 60 * 60 * 1000);
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  const handleAssignPlan = async (e) => {
+    e.preventDefault();
+    if (!planVendor) return;
+    setAssigningPlan(true);
+
+    try {
+      const months = planForm.durationMonths === 'custom' ? 1 : Number(planForm.durationMonths);
+      let expiryDate;
+      if (planForm.durationMonths === 'custom' && planForm.customExpiryDate) {
+        expiryDate = new Date(planForm.customExpiryDate);
+        expiryDate.setHours(23, 59, 59, 999);
+      } else {
+        const days = planForm.durationMonths === 'custom'
+          ? (Number(planForm.customDays) || 30)
+          : (months * 30);
+        expiryDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      }
+
+      const selectedPlanObj = VENDOR_PLANS.find(p => p.id === planForm.planId) || VENDOR_PLANS[0];
+      const planName = selectedPlanObj.name;
+      const planBundle = `${planForm.planId.toUpperCase()} (${months}M)`;
+      const txnAmount = Number(planForm.amount) || 0;
+
+      // 1. Update vendors/{vendorId}
+      await updateDoc(doc(db, 'vendors', planVendor.id), {
+        planId: planForm.planId,
+        plan: planForm.planId,
+        planName: planName,
+        planDurationId: `${planForm.planId}_${months}`,
+        planExpiry: expiryDate.toISOString(),
+        planStartDate: new Date().toISOString(),
+        planUpdatedAt: new Date().toISOString(),
+        planBundle: planBundle,
+        status: 'approved',
+        updatedAt: serverTimestamp()
+      });
+
+      // 2. Set vendorSubscriptions/{vendorId}
+      await setDoc(doc(db, 'vendorSubscriptions', planVendor.id), {
+        vendorId: planVendor.id,
+        planId: planForm.planId,
+        billingCycleMonths: months,
+        status: 'active',
+        currentPeriodStart: new Date(),
+        currentPeriodEnd: expiryDate,
+        extensionCount: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+
+      // 3. Update User document if linked
+      const targetUserId = planVendor.userId || planVendor.ownerId;
+      if (targetUserId) {
+        try {
+          await updateDoc(doc(db, 'users', targetUserId), {
+            'subscriptionPlan.planId': planForm.planId,
+            'subscriptionPlan.status': 'active',
+            'subscriptionPlan.startDate': new Date().toISOString(),
+            'subscriptionPlan.expiryDate': expiryDate.toISOString(),
+            updatedAt: serverTimestamp()
+          });
+        } catch (err) {
+          console.warn("Could not update user doc for subscription:", err);
+        }
+      }
+
+      // 4. Log in transactions
+      await addDoc(collection(db, 'transactions'), {
+        vendorId: planVendor.id,
+        subscriptionId: planVendor.id,
+        planId: planForm.planId,
+        amount: txnAmount,
+        type: 'admin_manual_assignment',
+        status: 'success',
+        paymentMethod: planForm.paymentMethod,
+        gatewayTransactionId: `admin_plan_${Date.now()}`,
+        date: new Date(),
+        periodStart: new Date(),
+        periodEnd: expiryDate,
+        notes: planForm.notes || 'Admin manual assignment from web',
+        createdAt: serverTimestamp()
+      });
+
+      // 5. Log in payments
+      await addDoc(collection(db, 'payments'), {
+        vendorId: planVendor.id,
+        userId: targetUserId || '',
+        userName: planVendor.businessName || planVendor.ownerName || 'Vendor',
+        userPhone: planVendor.phone || planVendor.phoneNumber || 'N/A',
+        amount: txnAmount,
+        planId: planForm.planId,
+        planName: planName,
+        duration: `${months} Month(s)`,
+        status: 'success',
+        transactionId: `admin_plan_${Date.now()}`,
+        paymentMethod: planForm.paymentMethod,
+        isManual: true,
+        notes: planForm.notes || 'Admin manual assignment from web',
+        createdAt: new Date().toISOString()
+      });
+
+      // 6. Push notification document
+      if (targetUserId) {
+        try {
+          await addDoc(collection(db, 'notifications'), {
+            userId: targetUserId,
+            title: 'Subscription Plan Activated! 🎉',
+            body: `Your business "${planVendor.businessName || 'Business'}" is now on ${planName} valid until ${expiryDate.toLocaleDateString('en-IN')}.`,
+            createdAt: new Date().toISOString(),
+            isRead: false
+          });
+        } catch (_) {}
+      }
+
+      toast.success(`Assigned ${planName} to "${planVendor.businessName}"!`);
+      setShowPlanModal(false);
+    } catch (err) {
+      console.error("Error assigning plan:", err);
+      toast.error("Failed to assign plan: " + (err.message || 'Unknown error'));
+    } finally {
+      setAssigningPlan(false);
+    }
+  };
+
+  const filteredVendors = useMemo(() => {
+    return vendors.filter(vendor => {
+      const term = searchTerm.toLowerCase();
+      const matchesSearch = 
+        !searchTerm.trim() ||
+        vendor.businessName?.toLowerCase().includes(term) ||
+        vendor.ownerName?.toLowerCase().includes(term) ||
+        vendor.phone?.includes(term) ||
+        vendor.phoneNumber?.includes(term) ||
+        (Array.isArray(vendor.category) 
+          ? vendor.category.some(c => c.toLowerCase().includes(term)) 
+          : vendor.category?.toLowerCase().includes(term));
+        
+      if (!matchesSearch) return false;
+
+      if (statusFilter === 'pending_approval') {
+        return vendor.status === 'pending' || vendor.status === 'pending_approval' || vendor.status === 'pending_verification';
+      }
+      if (statusFilter === 'approved') {
+        return vendor.status === 'approved' || vendor.status === 'active';
+      }
+      if (statusFilter === 'paid') {
+        return (vendor.status === 'approved' || vendor.status === 'active') && vendor.plan && vendor.plan !== 'none';
+      }
+      if (statusFilter === 'rejected') {
+        return vendor.status === 'rejected';
+      }
+      return true;
+    });
+  }, [vendors, searchTerm, statusFilter]);
+
+  const formatDate = (val) => {
+    if (!val) return 'N/A';
+    try {
+      const d = val.toDate ? val.toDate() : new Date(val);
+      if (isNaN(d.getTime())) return 'N/A';
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    } catch (_) {
+      return 'N/A';
+    }
+  };
+
+  const pendingCount = useMemo(() => {
+    return vendors.filter(v => v.status === 'pending' || v.status === 'pending_approval' || v.status === 'pending_verification').length;
+  }, [vendors]);
+
+  const approvedCount = useMemo(() => {
+    return vendors.filter(v => v.status === 'approved' || v.status === 'active').length;
+  }, [vendors]);
+
+  const paidCount = useMemo(() => {
+    return vendors.filter(v => (v.status === 'approved' || v.status === 'active') && v.plan && v.plan !== 'none').length;
+  }, [vendors]);
 
   return (
     <Layout title="Vendor Management">
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="relative w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Search vendors..."
-                className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        {/* Professional Header */}
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-7 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  Vendor & Business Management
+                </h1>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Directory Active
+                </div>
+              </div>
+              <p className="text-sm text-slate-500">
+                Review registered local service providers, approve pending business listings, and manage subscription tiers.
+              </p>
             </div>
-            <div className="text-sm text-gray-500">
-              Filtered Vendors: {filteredVendors.length}
-            </div>
-          </div>
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={() => window.location.href = '/banners'}
-              className="flex items-center px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition-colors font-bold text-sm shadow-sm"
-            >
-              <ImageIcon className="w-4 h-4 mr-2" />
-              Ad Banner
-            </button>
-            <button
-              onClick={() => window.location.href = '/vendors/analytics'}
-              className="flex items-center px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors font-bold text-sm shadow-sm"
-            >
-              <BarChart2 className="w-4 h-4 mr-2" />
-              Vendor Analytics & Calls
-            </button>
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors font-bold text-sm shadow-sm"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Vendor
-            </button>
-          </div>
-        </div>
 
-        {/* Sub-tabs for Approval & Reject filters */}
-        <div className="flex border-b border-gray-200 px-4 bg-white space-x-2 overflow-x-auto scrollbar-hide">
-          <button
-            onClick={() => setStatusFilter('all')}
-            className={`px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap ${
-              statusFilter === 'all'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            All Businesses ({vendors.length})
-          </button>
-          <button
-            onClick={() => setStatusFilter('pending_approval')}
-            className={`px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all flex items-center whitespace-nowrap ${
-              statusFilter === 'pending_approval'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Pending Approval
-            {vendors.filter(v => v.status === 'pending' || v.status === 'pending_approval' || v.status === 'pending_verification').length > 0 && (
-              <span className="ml-2 px-2 py-0.5 text-[10px] bg-amber-500 text-white rounded-full font-bold">
-                {vendors.filter(v => v.status === 'pending' || v.status === 'pending_approval' || v.status === 'pending_verification').length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setStatusFilter('approved')}
-            className={`px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap ${
-              statusFilter === 'approved'
-                ? 'border-primary text-primary'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Approved & Active ({vendors.filter(v => v.status === 'approved' || v.status === 'active').length})
-          </button>
-          <button
-            onClick={() => setStatusFilter('paid')}
-            className={`px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap ${
-              statusFilter === 'paid'
-                ? 'border-[#bc36ad] text-[#bc36ad]'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Paid & Active ({vendors.filter(v => (v.status === 'approved' || v.status === 'active') && v.plan && v.plan !== 'none').length})
-          </button>
-          <button
-            onClick={() => setStatusFilter('rejected')}
-            className={`px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-all whitespace-nowrap ${
-              statusFilter === 'rejected'
-                ? 'border-red-500 text-red-600'
-                : 'border-transparent text-gray-500 hover:text-gray-900'
-            }`}
-          >
-            Rejected ({vendors.filter(v => v.status === 'rejected').length})
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="bg-gray-50 text-gray-600 text-[10px] font-black uppercase tracking-widest">
-              <tr>
-                <th className="px-6 py-4">Business & Owner</th>
-                <th className="px-6 py-4">Contact & Category</th>
-                <th className="px-6 py-4">Verification</th>
-                <th className="px-6 py-4">Active Plan</th>
-                <th className="px-6 py-4">Views & Leads</th>
-                <th className="px-6 py-4">Status</th>
-                <th className="px-6 py-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-200">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
-                    Loading vendors...
-                  </td>
-                </tr>
-              ) : filteredVendors.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
-                    No vendors found.
-                  </td>
-                </tr>
-              ) : (
-                filteredVendors.map((vendor) => (
-                  <tr key={vendor.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="flex items-center">
-                        <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden">
-                          {vendor.businessImage ? (
-                            <img src={vendor.businessImage} alt="" className="w-full h-full object-cover" />
-                          ) : (
-                            <ShieldCheck className="w-6 h-6 text-gray-400" />
-                          )}
-                        </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-semibold text-gray-900">{vendor.businessName}</div>
-                          <div className="text-xs text-gray-500">{vendor.ownerName || 'No Owner Name'}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col">
-                        <div className="text-sm font-bold text-gray-900">
-                          {vendor.phone || vendor.phoneNumber || vendor.ownerPhone || vendor.contactPhone || vendor.mobile || usersMap[vendor.userId]?.phone || usersMap[vendor.userId]?.phoneNumber || usersMap[vendor.ownerId]?.phone || usersMap[vendor.ownerId]?.phoneNumber || 'N/A'}
-                        </div>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {Array.isArray(vendor.category) ? vendor.category.map(cat => (
-                            <span key={cat} className="px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded text-[9px] font-bold uppercase">{cat}</span>
-                          )) : (
-                            <span className="px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded text-[9px] font-bold uppercase">{vendor.category}</span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1.5">
-                        {(() => {
-                          const isServicesVerified = vendor.isVerified || 
-                                                     vendor.verified || 
-                                                     vendor.verifyMark || 
-                                                     vendor.verificationStatus === 'verified' || 
-                                                     vendor.verificationStatus === 'approved' || 
-                                                     vendor.status === 'verified' || 
-                                                     vendor.status === 'approved' || 
-                                                     Boolean(vendor.verificationBadgePurchasedAt);
-
-                          const isJobsVerified = vendor.tookVerification || 
-                                                 vendor.verificationPaid || 
-                                                 vendor.isGenuineVerified || 
-                                                 vendor.genuineVerified || 
-                                                 vendor.genuineVerificationEndDate || 
-                                                 (usersMap[vendor.userId] && (usersMap[vendor.userId].isGenuineVerified || usersMap[vendor.userId].hasVerificationBadge));
-
-                          if (!isServicesVerified && !isJobsVerified) {
-                            return (
-                              <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200 w-fit">
-                                NOT VERIFIED
-                              </span>
-                            );
-                          }
-
-                          return (
-                            <>
-                              {isServicesVerified && (
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-green-100 text-green-800 border border-green-300 shadow-2xs w-fit">
-                                  SERVICES VERIFIED
-                                </span>
-                              )}
-                              {isJobsVerified && (
-                                <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs w-fit">
-                                  JOBS VERIFIED
-                                </span>
-                              )}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1">
-                        {(() => {
-                          const p = String(vendor.planId || vendor.plan || '').toLowerCase();
-                          const isBig = p.includes('big') || p.includes('popular') || p.includes('growth');
-                          const isSmall = p.includes('small') || p.includes('starter') || p.includes('active');
-                          
-                          let planLabel = 'NO PLAN';
-                          let badgeBg = 'bg-slate-100 text-slate-500 border-slate-200';
-                          if (isBig) {
-                            planLabel = vendor.planName || 'BIG PLAN';
-                            badgeBg = 'bg-purple-50 text-purple-700 border-purple-200';
-                          } else if (isSmall) {
-                            planLabel = vendor.planName || 'SMALL PLAN';
-                            badgeBg = 'bg-blue-50 text-blue-700 border-blue-200';
-                          } else if (vendor.plan && vendor.plan !== 'none') {
-                            planLabel = String(vendor.plan).toUpperCase();
-                            badgeBg = 'bg-indigo-50 text-indigo-700 border-indigo-200';
-                          }
-
-                          // Calculate Expiry Date string if present
-                          let expiryStr = '';
-                          if (vendor.planExpiry) {
-                            const expDate = vendor.planExpiry.toDate ? vendor.planExpiry.toDate() : new Date(vendor.planExpiry);
-                            if (!isNaN(expDate.getTime())) {
-                              expiryStr = `Expires: ${expDate.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}`;
-                            }
-                          }
-
-                          return (
-                            <>
-                              <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border w-fit shadow-xs ${badgeBg}`}>
-                                {planLabel}
-                              </span>
-                              {expiryStr ? (
-                                <span className="text-[9px] font-bold text-slate-400 mt-0.5">
-                                  {expiryStr}
-                                </span>
-                              ) : vendor.planBundle ? (
-                                <span className="text-[9px] text-gray-400 font-bold uppercase tracking-tighter">
-                                  {vendor.planBundle}
-                                </span>
-                              ) : null}
-                            </>
-                          );
-                        })()}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1">
-                        <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
-                          <Eye className="w-3.5 h-3.5 text-blue-500" />
-                          <span>{vendor.views || 0} views</span>
-                        </div>
-                        <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                          <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{vendor.leads || 0} leads</span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${vendor.status === 'active' || vendor.status === 'approved'
-                          ? 'bg-green-100 text-green-800'
-                          : vendor.status === 'pending' || vendor.status === 'pending_approval'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                        {vendor.status === 'active' || vendor.status === 'approved' ? (
-                          <CheckCircle2 className="w-3 h-3 mr-1" />
-                        ) : vendor.status === 'pending' || vendor.status === 'pending_approval' ? (
-                          <Clock className="w-3 h-3 mr-1" />
-                        ) : (
-                          <XCircle className="w-3 h-3 mr-1" />
-                        )}
-                        {vendor.status?.replace('_', ' ')?.toUpperCase() || 'INACTIVE'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex justify-end space-x-2">
-                        {/* Toggle Services Verification Badge */}
-                        <button
-                          onClick={() => toggleServicesVerification(vendor)}
-                          className={`p-2 rounded-lg transition-colors ${
-                            vendor.isVerified || vendor.tookVerification || vendor.verifyMark || vendor.verificationStatus === 'verified'
-                              ? 'text-emerald-600 bg-emerald-50 hover:bg-emerald-100 ring-1 ring-emerald-300'
-                              : 'text-slate-400 hover:text-emerald-600 hover:bg-slate-100'
-                          }`}
-                          title={
-                            vendor.isVerified || vendor.tookVerification || vendor.verifyMark || vendor.verificationStatus === 'verified'
-                              ? "Services Verification Active (Click to revoke)"
-                              : "Click to grant Services Verification"
-                          }
-                        >
-                          <ShieldCheck className="w-5 h-5" />
-                        </button>
-
-                        {/* Approve Action: Show if not already approved/active */}
-                        {vendor.status !== 'approved' && vendor.status !== 'active' && (
-                          <button
-                            onClick={() => updateVerification(vendor.id, 'verified')}
-                            className="p-2 text-green-600 hover:bg-green-50 rounded-lg transition-colors"
-                            title="Approve Business"
-                          >
-                            <CheckCircle2 className="w-5 h-5" />
-                          </button>
-                        )}
-                        {/* Reject Action: Show if not already rejected */}
-                        {vendor.status !== 'rejected' && (
-                          <button
-                            onClick={() => updateVerification(vendor.id, 'rejected')}
-                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Reject/Block Business"
-                          >
-                            <XCircle className="w-5 h-5" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            setSelectedVendor(vendor);
-                            setShowViewModal(true);
-                          }}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                          title="View Full Details"
-                        >
-                          <ExternalLink className="w-5 h-5" />
-                        </button>
-                        <button
-                          onClick={() => handleDeleteVendor(vendor.id, vendor.businessName)}
-                          className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                          title="Delete Vendor Profile"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-gray-900">Add New Vendor</h3>
-              <button onClick={() => setShowAddModal(false)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-                <X className="w-5 h-5 text-gray-500" />
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <Link
+                to="/vendors/analytics"
+                className="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <BarChart2 className="w-4 h-4 text-slate-500" />
+                <span>Analytics & Calls</span>
+              </Link>
+              <Link
+                to="/banners"
+                className="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <ImageIcon className="w-4 h-4 text-slate-500" />
+                <span>Ad Banners</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowAddModal(true)}
+                className="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Vendor</span>
               </button>
             </div>
-            <form onSubmit={handleAddVendor} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Business Name</label>
-                <input
-                  required
-                  type="text"
-                  className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  value={newVendor.businessName}
-                  onChange={(e) => setNewVendor({ ...newVendor, businessName: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
+          </div>
+
+          {/* Metrics Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Businesses</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{vendors.length} Registered</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Pending Approvals</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{pendingCount} Waiting</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Approved & Active</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{approvedCount}</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Paid Subscription</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{paidCount}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Filter Toolbar */}
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+          {/* Segmented Status Tabs */}
+          <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/60 w-fit max-w-full">
+            {[
+              { id: 'all', label: `All Businesses (${vendors.length})` },
+              { id: 'pending_approval', label: `Pending Approval (${pendingCount})` },
+              { id: 'approved', label: `Approved (${approvedCount})` },
+              { id: 'paid', label: `Paid Plans (${paidCount})` },
+              { id: 'rejected', label: `Rejected (${vendors.filter(v => v.status === 'rejected').length})` }
+            ].map(tab => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3.5 py-1.5 rounded-xl font-semibold text-xs whitespace-nowrap transition-all cursor-pointer ${
+                  statusFilter === tab.id
+                    ? 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Search Box */}
+          <div className="relative w-full lg:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search business, owner, category..."
+              className="w-full pl-9 pr-3.5 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 text-xs font-medium focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all shadow-sm"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {/* Vendors Table Card */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50/80 text-slate-500 uppercase tracking-wider text-[11px] font-semibold border-b border-slate-200/70">
+                  <th className="px-6 py-3.5">Business & Owner</th>
+                  <th className="px-6 py-3.5">Contact & Category</th>
+                  <th className="px-6 py-3.5 text-center">Verification</th>
+                  <th className="px-6 py-3.5 text-center">Active Plan</th>
+                  <th className="px-6 py-3.5 text-center">Views & Leads</th>
+                  <th className="px-6 py-3.5 text-center">Status</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {loading ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-16 text-center text-slate-400 font-medium">
+                      Loading vendors directory...
+                    </td>
+                  </tr>
+                ) : filteredVendors.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-16 text-center text-slate-400 font-medium">
+                      <Store className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                      <p className="text-slate-700 font-semibold text-sm">No vendors found</p>
+                      <p className="text-xs text-slate-400 mt-0.5">Try clearing your search query or check another filter tab.</p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredVendors.map((vendor) => {
+                    const phone = vendor.phone || vendor.phoneNumber || vendor.ownerPhone || vendor.contactPhone || vendor.mobile || usersMap[vendor.userId]?.phone || usersMap[vendor.userId]?.phoneNumber || 'N/A';
+
+                    const isServicesVerified = Boolean(
+                      vendor.isVerified || 
+                      vendor.verified || 
+                      vendor.verifyMark || 
+                      vendor.verificationStatus === 'verified' || 
+                      vendor.verificationStatus === 'approved' || 
+                      vendor.status === 'verified' || 
+                      vendor.status === 'approved' || 
+                      vendor.verificationBadgePurchasedAt
+                    );
+
+                    const planInfo = getVendorPlanInfo(vendor);
+
+                    return (
+                      <tr key={vendor.id} className="hover:bg-slate-50/70 transition-colors">
+                        {/* Business & Owner */}
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
+                              {vendor.businessImage ? (
+                                <img src={vendor.businessImage} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <Store className="w-5 h-5 text-slate-400" />
+                              )}
+                            </div>
+                            <div className="truncate max-w-[200px]">
+                              <p className="font-semibold text-slate-900 text-sm leading-tight truncate">
+                                {vendor.businessName}
+                              </p>
+                              <p className="text-xs text-slate-400 truncate mt-0.5">
+                                {vendor.ownerName || 'No Owner Listed'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Contact & Category */}
+                        <td className="px-6 py-4">
+                          <div className="flex flex-col gap-1">
+                            <a href={`tel:${phone}`} className="flex items-center text-slate-800 font-medium gap-1 hover:text-blue-600 transition-colors">
+                              <PhoneCall className="w-3.5 h-3.5 text-slate-400" />
+                              <span>{phone}</span>
+                            </a>
+                            <div className="flex flex-wrap gap-1 mt-0.5">
+                              {Array.isArray(vendor.category) ? vendor.category.slice(0, 2).map(cat => (
+                                <span key={cat} className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-medium border border-slate-200/60">{cat}</span>
+                              )) : (
+                                <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-medium border border-slate-200/60">{vendor.category || 'General'}</span>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Verification */}
+                        <td className="px-6 py-4 text-center">
+                          {isServicesVerified ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Verified
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-slate-100 text-slate-500 border border-slate-200">
+                              Unverified
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Active Plan */}
+                        <td className="px-6 py-4 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlanModal(vendor)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider border hover:opacity-80 transition-all cursor-pointer ${planInfo.badgeBg}`}
+                            title="Click to Assign / Upgrade Plan"
+                          >
+                            <Crown className="w-3 h-3" />
+                            <span>{planInfo.label}</span>
+                          </button>
+                        </td>
+
+                        {/* Views & Leads */}
+                        <td className="px-6 py-4 text-center">
+                          <div className="flex flex-col items-center gap-0.5 text-xs">
+                            <span className="font-semibold text-slate-700">{vendor.views || 0} views</span>
+                            <span className="text-[11px] text-slate-400">{vendor.leads || 0} leads</span>
+                          </div>
+                        </td>
+
+                        {/* Status */}
+                        <td className="px-6 py-4 text-center">
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
+                            vendor.status === 'active' || vendor.status === 'approved'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
+                              : vendor.status === 'pending' || vendor.status === 'pending_approval'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                : 'bg-rose-50 text-rose-700 border border-rose-200/70'
+                          }`}>
+                            {vendor.status === 'active' || vendor.status === 'approved' ? (
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            ) : vendor.status === 'pending' || vendor.status === 'pending_approval' ? (
+                              <Clock className="w-3 h-3 text-amber-600" />
+                            ) : (
+                              <XCircle className="w-3 h-3 text-rose-600" />
+                            )}
+                            {vendor.status?.replace('_', ' ')?.toUpperCase() || 'INACTIVE'}
+                          </span>
+                        </td>
+
+                        {/* Actions */}
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPlanModal(vendor)}
+                              className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 transition-colors cursor-pointer"
+                              title="Assign / Upgrade Subscription Plan"
+                            >
+                              <Crown className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleServicesVerification(vendor)}
+                              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                isServicesVerified
+                                  ? 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200'
+                                  : 'text-slate-400 hover:text-emerald-600 hover:bg-slate-100'
+                              }`}
+                              title={isServicesVerified ? "Revoke Verification" : "Grant Verification"}
+                            >
+                              <ShieldCheck className="w-4 h-4" />
+                            </button>
+
+                            {vendor.status !== 'approved' && vendor.status !== 'active' && (
+                              <button
+                                type="button"
+                                onClick={() => updateVerification(vendor.id, 'verified')}
+                                className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                title="Approve Business"
+                              >
+                                <CheckCircle2 className="w-4 h-4" />
+                              </button>
+                            )}
+
+                            {vendor.status !== 'rejected' && (
+                              <button
+                                type="button"
+                                onClick={() => updateVerification(vendor.id, 'rejected')}
+                                className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                title="Reject Business"
+                              >
+                                <XCircle className="w-4 h-4" />
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedVendor(vendor);
+                                setShowViewModal(true);
+                              }}
+                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                              title="View Details"
+                            >
+                              <ExternalLink className="w-4 h-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteVendor(vendor.id, vendor.businessName)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              title="Delete Vendor"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Add Vendor Modal */}
+        {showAddModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
+            <div className="bg-white rounded-2xl w-full max-w-md shadow-xl border border-slate-200/90 overflow-hidden">
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
                 <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">Owner Name</label>
+                  <h3 className="text-base font-bold text-slate-900">Add New Vendor</h3>
+                  <p className="text-xs text-slate-500">Register a local provider manually</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddVendor} className="p-6 space-y-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Business Name <span className="text-red-500">*</span></label>
                   <input
                     required
                     type="text"
-                    className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    value={newVendor.ownerName}
-                    onChange={(e) => setNewVendor({ ...newVendor, ownerName: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                    value={newVendor.businessName}
+                    onChange={(e) => setNewVendor({ ...newVendor, businessName: e.target.value })}
+                    placeholder="e.g. Apex Electricals"
                   />
                 </div>
-                <div>
-                  <label className="block text-sm font-semibold text-gray-700 mb-1">Phone Number</label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700">Owner Name <span className="text-red-500">*</span></label>
+                    <input
+                      required
+                      type="text"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                      value={newVendor.ownerName}
+                      onChange={(e) => setNewVendor({ ...newVendor, ownerName: e.target.value })}
+                      placeholder="e.g. Ramesh K"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700">Phone Number <span className="text-red-500">*</span></label>
+                    <input
+                      required
+                      type="tel"
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                      value={newVendor.phoneNumber}
+                      onChange={(e) => setNewVendor({ ...newVendor, phoneNumber: e.target.value })}
+                      placeholder="+91 9876543210"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Category <span className="text-red-500">*</span></label>
                   <input
                     required
-                    type="tel"
-                    className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                    value={newVendor.phoneNumber}
-                    onChange={(e) => setNewVendor({ ...newVendor, phoneNumber: e.target.value })}
+                    type="text"
+                    placeholder="e.g. Plumbing, Electrician"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                    value={newVendor.category}
+                    onChange={(e) => setNewVendor({ ...newVendor, category: e.target.value })}
                   />
                 </div>
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Category</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="e.g. Plumbing"
-                  className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20"
-                  value={newVendor.category}
-                  onChange={(e) => setNewVendor({ ...newVendor, category: e.target.value })}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">Business Address</label>
-                <textarea
-                  className="w-full px-4 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/20 h-24"
-                  value={newVendor.address}
-                  onChange={(e) => setNewVendor({ ...newVendor, address: e.target.value })}
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-3 bg-primary text-white rounded-lg font-bold hover:bg-primary-dark transition-all shadow-lg shadow-primary/20"
-              >
-                Create Vendor Profile
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {showViewModal && selectedVendor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden my-8 flex flex-col max-h-[90vh]">
-            <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-primary text-white">
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 rounded-xl bg-white/20 flex items-center justify-center">
-                  <ShieldCheck className="w-8 h-8 text-white" />
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Business Address</label>
+                  <textarea
+                    rows={3}
+                    className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
+                    value={newVendor.address}
+                    onChange={(e) => setNewVendor({ ...newVendor, address: e.target.value })}
+                    placeholder="Street, City, Pincode"
+                  />
                 </div>
-                <div>
-                  <h3 className="text-xl font-bold">{selectedVendor.businessName}</h3>
-                  <p className="text-white/80 text-xs font-mono">{selectedVendor.id}</p>
+
+                <div className="flex items-center justify-end gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddModal(false)}
+                    className="px-4 py-2.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-xl text-sm font-semibold transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-sm font-semibold transition-colors shadow-sm cursor-pointer"
+                  >
+                    Create Vendor Profile
+                  </button>
                 </div>
-              </div>
-              <button onClick={() => setShowViewModal(false)} className="p-2 hover:bg-white/20 rounded-xl transition-colors">
-                <X className="w-6 h-6" />
-              </button>
+              </form>
             </div>
+          </div>
+        )}
 
-            <div className="flex-1 overflow-y-auto p-8 space-y-8">
-              {selectedVendor.businessImage && (
-                <div className="rounded-2xl overflow-hidden h-48 w-full border-4 border-gray-50 shadow-inner">
-                  <img src={selectedVendor.businessImage} alt="Business" className="w-full h-full object-cover" />
+        {/* View Vendor Modal */}
+        {showViewModal && selectedVendor && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
+            <div className="bg-white rounded-2xl w-full max-w-4xl shadow-xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[92vh]">
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center shrink-0">
+                    <Store className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 leading-tight">{selectedVendor.businessName}</h3>
+                    <p className="text-xs text-slate-400 font-mono mt-0.5">ID: {selectedVendor.id}</p>
+                  </div>
                 </div>
-              )}
+                <button
+                  type="button"
+                  onClick={() => setShowViewModal(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
 
-              <div className="grid grid-cols-2 gap-8">
-                <div className="space-y-6">
-                  <Section title="Basic Information">
-                    <InfoField label="Business Name" value={selectedVendor.businessName || 'N/A'} />
-                    <InfoField label="Owner Name" value={selectedVendor.ownerName || selectedVendor.name || selectedVendor.owner || usersMap[selectedVendor.userId]?.name || usersMap[selectedVendor.userId]?.displayName || usersMap[selectedVendor.ownerId]?.name || 'N/A'} />
-                    <InfoField label="Phone Number" value={selectedVendor.phone || selectedVendor.phoneNumber || selectedVendor.ownerPhone || selectedVendor.contactPhone || selectedVendor.mobile || usersMap[selectedVendor.userId]?.phone || usersMap[selectedVendor.userId]?.phoneNumber || usersMap[selectedVendor.ownerId]?.phone || usersMap[selectedVendor.ownerId]?.phoneNumber || 'N/A'} />
-                    <InfoField label="Category" value={Array.isArray(selectedVendor.category) ? selectedVendor.category.join(', ') : (selectedVendor.category || 'N/A')} />
-                    <InfoField label="Sub Category" value={selectedVendor.subCategory || selectedVendor.subcategory || 'N/A'} />
-                    <InfoField label="GST / PAN" value={`${selectedVendor.gstNumber || selectedVendor.gst ? `GST: ${selectedVendor.gstNumber || selectedVendor.gst}` : ''} ${selectedVendor.panNumber || selectedVendor.panCard ? `PAN: ${selectedVendor.panNumber || selectedVendor.panCard}` : ''}`.trim() || 'N/A'} />
-                    <InfoField label="Status" value={selectedVendor.status?.toUpperCase() || 'INACTIVE'} />
-                  </Section>
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                {selectedVendor.businessImage && (
+                  <div className="rounded-xl overflow-hidden h-44 w-full border border-slate-200/80 bg-slate-100">
+                    <img src={selectedVendor.businessImage} alt="Business" className="w-full h-full object-cover" />
+                  </div>
+                )}
 
-                  <Section title="Verification Documents">
-                    <DocumentField label="Aadhar Card" value={selectedVendor.aadharCard || selectedVendor.aadhar} />
-                    <DocumentField label="PAN Card" value={selectedVendor.panCard || selectedVendor.panNumber} />
-                    <DocumentField label="Business License" value={selectedVendor.businessLicense} />
-                  </Section>
-                </div>
-
-                <div className="space-y-6">
-                  <Section title="Location & Address">
-                    <div className="bg-gray-50 p-4 rounded-xl border border-slate-100">
-                      <p className="text-sm font-semibold text-gray-800 whitespace-pre-wrap">{selectedVendor.address || selectedVendor.location || selectedVendor.fullAddress || 'No address provided'}</p>
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs font-bold text-slate-500 border-t border-slate-200/60 pt-2">
-                        <div>City: <span className="text-slate-800">{selectedVendor.city || 'N/A'}</span></div>
-                        <div>Pincode: <span className="text-slate-800">{selectedVendor.pincode || selectedVendor.zipCode || 'N/A'}</span></div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Basic Info */}
+                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/60 space-y-3">
+                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200/60 pb-2">Business Details</h4>
+                    <div className="space-y-2 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Owner Name:</span>
+                        <span className="font-semibold text-slate-800">{selectedVendor.ownerName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Phone:</span>
+                        <span className="font-semibold text-slate-800">{selectedVendor.phone || selectedVendor.phoneNumber || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Category:</span>
+                        <span className="font-semibold text-slate-800">{Array.isArray(selectedVendor.category) ? selectedVendor.category.join(', ') : (selectedVendor.category || 'N/A')}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">GST / PAN:</span>
+                        <span className="font-semibold text-slate-800">{selectedVendor.gstNumber || selectedVendor.panNumber || 'None'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Status:</span>
+                        <span className="font-semibold text-slate-800">{selectedVendor.status?.toUpperCase() || 'INACTIVE'}</span>
                       </div>
                     </div>
-                  </Section>
-                  <Section title="Subscription Plan & Expiry Details">
-                    {(() => {
-                      const linkedUser = usersMap[selectedVendor.userId] || usersMap[selectedVendor.ownerId] || {};
-                      const vendorPayments = payments.filter(p => p.vendorId === selectedVendor.id || p.userId === selectedVendor.userId || p.userId === selectedVendor.ownerId || p.id === selectedVendor.id);
-                      const latestPayment = vendorPayments.length > 0 ? vendorPayments[0] : null;
+                  </div>
 
-                      const activePlanRaw = selectedVendor.planName || 
-                                            selectedVendor.planId || 
-                                            (selectedVendor.plan && selectedVendor.plan !== 'none' ? selectedVendor.plan : null) || 
-                                            linkedUser.planName || 
-                                            linkedUser.planId || 
-                                            (linkedUser.plan && linkedUser.plan !== 'none' ? linkedUser.plan : null) || 
-                                            latestPayment?.planName || 
-                                            latestPayment?.plan || 
-                                            'FREE / NO PLAN';
-
-                      const paymentDateRaw = selectedVendor.paymentDate || 
-                                             selectedVendor.planStartDate || 
-                                             linkedUser.paymentDate || 
-                                             linkedUser.planStartDate || 
-                                             latestPayment?.createdAt || 
-                                             selectedVendor.createdAt;
-
-                      let expiryDateRaw = selectedVendor.planExpiry || 
-                                          selectedVendor.expiryDate || 
-                                          selectedVendor.subscriptionExpiry || 
-                                          linkedUser.planExpiry || 
-                                          linkedUser.expiryDate || 
-                                          linkedUser.subscriptionExpiry || 
-                                          latestPayment?.planExpiry;
-
-                      // Auto-calculate expiry date if missing but payment date exists
-                      if (!expiryDateRaw && paymentDateRaw && activePlanRaw && activePlanRaw !== 'FREE / NO PLAN') {
-                        const pDate = paymentDateRaw.toDate ? paymentDateRaw.toDate() : new Date(paymentDateRaw);
-                        if (!isNaN(pDate.getTime())) {
-                          const exp = new Date(pDate);
-                          const durationMonths = selectedVendor.planDurationMonths || (selectedVendor.planBundle === 'yearly' ? 12 : selectedVendor.planBundle === 'sixMonths' ? 6 : 1);
-                          exp.setMonth(exp.getMonth() + durationMonths);
-                          expiryDateRaw = exp;
-                        }
-                      }
-
-                      return (
-                        <div className="grid grid-cols-3 gap-4 mb-2">
-                          <div className="bg-purple-50 p-4 rounded-2xl border border-purple-100 flex flex-col justify-center items-center">
-                            <p className="text-[10px] text-purple-600 font-bold uppercase text-center">Active Plan</p>
-                            <p className="text-base font-black text-purple-900 mt-1 uppercase text-center">{String(activePlanRaw).toUpperCase()}</p>
-                          </div>
-                          <div className="bg-blue-50 p-4 rounded-2xl border border-blue-100 flex flex-col justify-center items-center">
-                            <p className="text-[10px] text-blue-600 font-bold uppercase text-center">Payment Date</p>
-                            <p className="text-xs font-black text-blue-900 mt-1 text-center">{formatDate(paymentDateRaw)}</p>
-                          </div>
-                          <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 flex flex-col justify-center items-center">
-                            <p className="text-[10px] text-emerald-600 font-bold uppercase text-center">Expiry Date</p>
-                            <p className="text-xs font-black text-emerald-900 mt-1 text-center">{formatDate(expiryDateRaw)}</p>
-                          </div>
+                  {/* Location & Plan */}
+                  <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/60 space-y-3">
+                    <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200/60 pb-2">Address & Subscription</h4>
+                    <div className="space-y-2 text-xs">
+                      <div className="text-slate-700">
+                        <span className="text-slate-400 block mb-0.5">Address:</span>
+                        <p className="font-medium whitespace-pre-wrap">{selectedVendor.address || selectedVendor.location || 'No address provided'}</p>
+                      </div>
+                      <div className="flex justify-between pt-1 border-t border-slate-200/60">
+                        <span className="text-slate-400">City & Pincode:</span>
+                        <span className="font-semibold text-slate-800">{selectedVendor.city || 'N/A'} • {selectedVendor.pincode || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between items-center pt-1 border-t border-slate-200/60">
+                        <span className="text-slate-400">Active Plan:</span>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-blue-700">{selectedVendor.planName || selectedVendor.plan || 'No Plan'}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowViewModal(false);
+                              handleOpenPlanModal(selectedVendor);
+                            }}
+                            className="px-2 py-0.5 text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-md transition-colors cursor-pointer"
+                          >
+                            Change Plan
+                          </button>
                         </div>
-                      );
-                    })()}
-                  </Section>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400">Plan Expiry:</span>
+                        <span className="font-semibold text-slate-800">{formatDate(selectedVendor.planExpiry)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Verification Documents */}
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/60 space-y-3">
+                  <h4 className="text-xs font-semibold text-slate-700 uppercase tracking-wider border-b border-slate-200/60 pb-2">Verification Documents</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { label: 'Aadhar Card', url: selectedVendor.aadharCard || selectedVendor.aadhar },
+                      { label: 'PAN Card', url: selectedVendor.panCard || selectedVendor.panNumber },
+                      { label: 'Business License', url: selectedVendor.businessLicense }
+                    ].map((docItem) => (
+                      <div key={docItem.label} className="p-3 bg-white rounded-lg border border-slate-200/70 flex items-center justify-between text-xs">
+                        <div>
+                          <p className="font-semibold text-slate-800">{docItem.label}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {docItem.url 
+                              ? (String(docItem.url).startsWith('http') ? 'Document Uploaded' : docItem.url) 
+                              : 'Not provided'}
+                          </p>
+                        </div>
+                        {docItem.url && String(docItem.url).startsWith('http') && (
+                          <a
+                            href={docItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                            title="Open Document"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* Transactions Ledger inside the Modal */}
-              <div className="border-t border-slate-100 pt-6">
-                <Section title="Subscription Transaction History">
-                  {(() => {
-                    const vendorTxns = payments.filter(p => p.vendorId === selectedVendor.id || p.userId === selectedVendor.userId || p.userId === selectedVendor.ownerId || p.id === selectedVendor.id);
-                    if (vendorTxns.length === 0) {
-                      return (
-                        <div className="p-6 bg-slate-50 rounded-2xl text-center text-xs font-bold text-slate-400 uppercase tracking-wider">
-                          No transaction history recorded for this business.
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-slate-50 text-slate-500 uppercase tracking-widest text-[9px] font-black">
-                            <tr>
-                              <th className="p-3">Order / Txn ID</th>
-                              <th className="p-3">Plan Info</th>
-                              <th className="p-3 text-center">Amount</th>
-                              <th className="p-3 text-center">Method</th>
-                              <th className="p-3">Date</th>
-                              <th className="p-3 text-center">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {vendorTxns.map((p) => {
-                              const pStatus = (p.status || 'success').toLowerCase();
-                              return (
-                                <tr key={p.id} className="hover:bg-slate-50/50">
-                                  <td className="p-3 font-mono text-[10px] text-slate-800 break-all">{p.orderId || p.transactionId || 'N/A'}</td>
-                                  <td className="p-3">
-                                    <div className="flex flex-col">
-                                      <span className="font-bold text-slate-700">{p.planName || p.description || 'Plan Upgrade'}</span>
-                                      {p.duration && <span className="text-[9.5px] text-slate-400 font-medium">({p.duration})</span>}
-                                    </div>
-                                  </td>
-                                  <td className="p-3 text-center font-black text-slate-800">₹{p.amount || 0}</td>
-                                  <td className="p-3 text-center font-bold text-slate-400 uppercase tracking-wider text-[9px]">{p.paymentMethod || 'Razorpay'}</td>
-                                  <td className="p-3 text-slate-500">{formatDate(p.createdAt)}</td>
-                                  <td className="p-3 text-center">
-                                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider ${
-                                      pStatus === 'success' || pStatus === 'active'
-                                        ? 'bg-green-50 text-green-700'
-                                        : pStatus === 'pending'
-                                          ? 'bg-yellow-50 text-yellow-700'
-                                          : 'bg-red-50 text-red-700'
-                                    }`}>
-                                      {pStatus.toUpperCase()}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+              <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex justify-end items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowViewModal(false)}
+                  className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    toggleServicesVerification(selectedVendor);
+                    const isCurrent = Boolean(
+                      selectedVendor.isVerified ||
+                      selectedVendor.tookVerification ||
+                      selectedVendor.verifyMark ||
+                      selectedVendor.verificationStatus === 'verified'
                     );
-                  })()}
-                </Section>
+                    setSelectedVendor(prev => ({
+                      ...prev,
+                      isVerified: !isCurrent,
+                      tookVerification: !isCurrent,
+                      verifyMark: !isCurrent,
+                      verificationStatus: !isCurrent ? 'verified' : 'unverified'
+                    }));
+                  }}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                    selectedVendor.isVerified || selectedVendor.tookVerification || selectedVendor.verifyMark || selectedVendor.verificationStatus === 'verified'
+                      ? 'bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100'
+                      : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {selectedVendor.isVerified || selectedVendor.tookVerification || selectedVendor.verifyMark || selectedVendor.verificationStatus === 'verified'
+                    ? 'Revoke Verification'
+                    : 'Grant Verification'}
+                </button>
+                {selectedVendor.status === 'pending_approval' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateVerification(selectedVendor.id, 'verified');
+                      setShowViewModal(false);
+                    }}
+                    className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-xs font-semibold hover:bg-emerald-700 transition-colors shadow-sm cursor-pointer"
+                  >
+                    Approve Business
+                  </button>
+                )}
               </div>
             </div>
+          </div>
+        )}
 
-            <div className="p-6 border-t border-gray-100 bg-gray-50 flex justify-end items-center space-x-3">
-              <button
-                onClick={() => setShowViewModal(false)}
-                className="px-6 py-2.5 bg-white border border-gray-200 text-gray-700 rounded-xl font-bold hover:bg-gray-100 transition-colors"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  toggleServicesVerification(selectedVendor);
-                  const isCurrent = Boolean(
-                    selectedVendor.isVerified ||
-                    selectedVendor.tookVerification ||
-                    selectedVendor.verifyMark ||
-                    selectedVendor.verificationStatus === 'verified'
-                  );
-                  setSelectedVendor(prev => ({
-                    ...prev,
-                    isVerified: !isCurrent,
-                    tookVerification: !isCurrent,
-                    verifyMark: !isCurrent,
-                    verificationStatus: !isCurrent ? 'verified' : 'unverified'
-                  }));
-                }}
-                className={`px-5 py-2.5 rounded-xl font-bold transition-colors flex items-center gap-1.5 shadow-sm ${
-                  selectedVendor.isVerified || selectedVendor.tookVerification || selectedVendor.verifyMark || selectedVendor.verificationStatus === 'verified'
-                    ? 'bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100'
-                    : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                {selectedVendor.isVerified || selectedVendor.tookVerification || selectedVendor.verifyMark || selectedVendor.verificationStatus === 'verified'
-                  ? 'Revoke Services Verification'
-                  : 'Grant Services Verification'}
-              </button>
-              {selectedVendor.status === 'pending_approval' && (
+        {/* Plan Assignment Modal */}
+        {showPlanModal && planVendor && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm animate-in fade-in">
+            <div className="bg-white rounded-2xl w-full max-w-2xl shadow-xl border border-slate-200/90 overflow-hidden flex flex-col max-h-[92vh]">
+              {/* Header */}
+              <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center shrink-0">
+                    <Crown className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900 leading-tight">Assign Subscription Plan</h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Business: <span className="font-semibold text-slate-800">{planVendor.businessName}</span>
+                      {planVendor.ownerName ? ` • Owner: ${planVendor.ownerName}` : ''}
+                    </p>
+                  </div>
+                </div>
                 <button
-                  onClick={() => {
-                    updateVerification(selectedVendor.id, 'verified');
-                    setShowViewModal(false);
-                  }}
-                  className="px-6 py-2.5 bg-green-600 text-white rounded-xl font-bold hover:bg-green-700 transition-colors shadow-lg shadow-green-200"
+                  type="button"
+                  onClick={() => setShowPlanModal(false)}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                 >
-                  Approve Now
+                  <X className="w-5 h-5" />
                 </button>
-              )}
+              </div>
+
+              {/* Form Content */}
+              <form onSubmit={handleAssignPlan} className="flex-1 overflow-y-auto p-6 space-y-5">
+                {/* Current Status Banner */}
+                <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between text-xs">
+                  <div>
+                    <span className="text-slate-400 block text-[11px]">Current Plan</span>
+                    <span className="font-semibold text-slate-800">
+                      {planVendor.planName || planVendor.plan || 'No Active Plan (Free/None)'}
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-slate-400 block text-[11px]">Current Expiry</span>
+                    <span className="font-semibold text-slate-800">
+                      {planVendor.planExpiry ? formatDate(planVendor.planExpiry) : 'None'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Opted in Mobile App Callout */}
+                {(planVendor.subscriptionStatus === 'pending_payment' || planVendor.totalPayable) && (
+                  <div className="p-4 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-start gap-3">
+                    <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <p className="font-bold text-amber-950">
+                        Vendor Opted in App: {planVendor.planName || (String(planVendor.planId || planVendor.plan).includes('small') ? 'Smart Plan (₹499)' : 'Premium Plan (₹799)')}
+                      </p>
+                      <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                        This business selected this plan during mobile registration (Payable: ₹{planVendor.totalPayable || planForm.amount}). 
+                        The opted plan and rate are pre-selected below. Confirm the offline payment and click <strong>Confirm & Activate Plan</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Plan Selection Cards */}
+                <div>
+                  <label className="text-xs font-semibold text-slate-700 block mb-2.5">
+                    Select Target Plan <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {VENDOR_PLANS.map((plan) => {
+                      const isSelected = planForm.planId === plan.id;
+                      return (
+                        <div
+                          key={plan.id}
+                          onClick={() => handlePlanSelect(plan.id)}
+                          className={`p-3.5 rounded-xl border transition-all cursor-pointer relative flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-blue-50/50 border-blue-600 shadow-sm ring-1 ring-blue-600'
+                              : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="font-bold text-xs text-slate-900">{plan.name}</span>
+                              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                plan.id === 'big'
+                                  ? 'bg-blue-100 text-blue-700'
+                                  : plan.id === 'small'
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : plan.id === 'maintenance'
+                                      ? 'bg-teal-100 text-teal-700'
+                                      : 'bg-slate-100 text-slate-600'
+                              }`}>
+                                {plan.badge}
+                              </span>
+                            </div>
+                            <div className="text-sm font-bold text-slate-900 mb-2">
+                              {plan.priceText}
+                            </div>
+                            <ul className="space-y-1">
+                              {plan.features.map((feat, i) => (
+                                <li key={i} className="text-[11px] text-slate-600 flex items-center gap-1.5">
+                                  <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                  <span>{feat}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                            <span className="text-slate-400 font-medium">Standard rate</span>
+                            <span className="font-semibold text-slate-700">₹{plan.rates[1]} / mo</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Duration Selection */}
+                {planForm.planId !== 'free' && (
+                  <div>
+                    <label className="text-xs font-semibold text-slate-700 block mb-2">
+                      Subscription Duration <span className="text-red-500">*</span>
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                      {[
+                        { label: '1 Month', value: 1 },
+                        { label: '3 Months', value: 3 },
+                        { label: '6 Months', value: 6 },
+                        { label: '1 Year', value: 12 },
+                        { label: 'Custom', value: 'custom' },
+                      ].map((dur) => (
+                        <button
+                          key={dur.value}
+                          type="button"
+                          onClick={() => handleDurationSelect(dur.value)}
+                          className={`px-3 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer text-center ${
+                            planForm.durationMonths === dur.value
+                              ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          {dur.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {planForm.durationMonths === 'custom' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-2 border-t border-slate-100">
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[11px] font-semibold text-slate-600">Custom Duration (Days)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            max="3650"
+                            value={planForm.customDays}
+                            onChange={(e) => setPlanForm({ ...planForm, customDays: e.target.value })}
+                            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
+                            placeholder="e.g. 45"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-[11px] font-semibold text-slate-600">Or Pick Exact Expiry Date</label>
+                          <input
+                            type="date"
+                            value={planForm.customExpiryDate}
+                            onChange={(e) => setPlanForm({ ...planForm, customExpiryDate: e.target.value })}
+                            className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="mt-2.5 flex items-center justify-between text-xs bg-blue-50/70 border border-blue-100 px-3.5 py-2 rounded-xl text-blue-900">
+                      <span className="flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Calculated Expiry Date:</span>
+                      </span>
+                      <span className="font-bold">{calculateTargetExpiry()}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment & Recording */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Amount Collected (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={planForm.amount}
+                      onChange={(e) => setPlanForm({ ...planForm, amount: e.target.value })}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
+                      placeholder="0 for waiver"
+                    />
+                    <span className="text-[10px] text-slate-400">Set to 0 if complimentary / admin waiver</span>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-xs font-semibold text-slate-700">Payment Mode</label>
+                    <select
+                      value={planForm.paymentMethod}
+                      onChange={(e) => setPlanForm({ ...planForm, paymentMethod: e.target.value })}
+                      className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none cursor-pointer"
+                    >
+                      <option value="Admin Manual Assignment">Admin Manual Assignment</option>
+                      <option value="Cash Received">Cash Received</option>
+                      <option value="UPI (GPay / PhonePe / Paytm)">UPI (GPay / PhonePe / Paytm)</option>
+                      <option value="Bank Transfer (NEFT / IMPS)">Bank Transfer (NEFT / IMPS)</option>
+                      <option value="Complimentary / Promo Waiver">Complimentary / Promo Waiver</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Notes */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-semibold text-slate-700">Internal Reference Notes (Optional)</label>
+                  <input
+                    type="text"
+                    value={planForm.notes}
+                    onChange={(e) => setPlanForm({ ...planForm, notes: e.target.value })}
+                    placeholder="e.g. Paid cash at local office or Promotional upgrade"
+                    className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none"
+                  />
+                </div>
+
+                {/* Bottom Actions */}
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setShowPlanModal(false)}
+                    className="px-4 py-2.5 bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={assigningPlan}
+                    className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 text-white rounded-xl text-xs font-semibold transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {assigningPlan ? (
+                      <>
+                        <Clock className="w-3.5 h-3.5 animate-spin" />
+                        <span>Activating Plan...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Crown className="w-3.5 h-3.5" />
+                        <span>Confirm & Activate Plan</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
-        </div>
-      )}
+        )}
+
+      </div>
     </Layout>
   );
 };
-
-const formatDate = (val) => {
-  if (!val) return 'N/A';
-  try {
-    const d = val.toDate ? val.toDate() : new Date(val);
-    if (isNaN(d.getTime())) return 'N/A';
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  } catch (_) {
-    return 'N/A';
-  }
-};
-
-const Section = ({ title, children }) => (
-  <div className="space-y-3">
-    <h4 className="text-xs font-black text-gray-400 uppercase tracking-widest border-b border-gray-100 pb-2">{title}</h4>
-    <div className="space-y-3">
-      {children}
-    </div>
-  </div>
-);
-
-const InfoField = ({ label, value }) => (
-  <div>
-    <p className="text-[10px] text-gray-500 font-bold uppercase">{label}</p>
-    <p className="text-sm font-semibold text-gray-900">{value || 'N/A'}</p>
-  </div>
-);
-
-const DocumentField = ({ label, value }) => (
-  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
-    <div>
-      <p className="text-[10px] text-gray-500 font-bold uppercase">{label}</p>
-      <p className="text-xs font-semibold text-gray-900">{value ? 'Document Uploaded' : 'Not Provided'}</p>
-    </div>
-    {value && (
-      <a
-        href={value}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="p-2 bg-white text-primary rounded-lg shadow-sm hover:bg-primary hover:text-white transition-all"
-      >
-        <ExternalLink className="w-4 h-4" />
-      </a>
-    )}
-  </div>
-);

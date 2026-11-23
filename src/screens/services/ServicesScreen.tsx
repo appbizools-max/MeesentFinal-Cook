@@ -321,9 +321,10 @@ export default function ServicesScreen({ route, navigation }: any) {
   const getTier = (biz: any) => {
     const now = new Date();
     const hasExpiry = biz.planExpiry && new Date(biz.planExpiry) > now;
-    if (biz.planId === 'big' && hasExpiry) return 3;
-    if (biz.planId === 'small' && hasExpiry) return 2;
-    if (biz.plan === 'growth' || biz.isBoosted === true) return 1.5;
+    if (biz.planId === 'big' && hasExpiry) return 4;
+    if (biz.planId === 'small' && hasExpiry) return 3;
+    if (biz.plan === 'growth' || biz.isBoosted === true) return 2.5;
+    if (biz.planId === 'maintenance' && hasExpiry) return 2;
     return 1;
   };
 
@@ -562,6 +563,7 @@ export default function ServicesScreen({ route, navigation }: any) {
                 const now = new Date();
                 const isPremiumActive = item.planId === 'big' && item.planExpiry && new Date(item.planExpiry) > now;
                 const isSmartActive = item.planId === 'small' && item.planExpiry && new Date(item.planExpiry) > now;
+                const isMaintenanceActive = item.planId === 'maintenance' && item.planExpiry && new Date(item.planExpiry) > now;
                 return (
                   <TouchableOpacity
                     style={{ flexDirection: 'row', backgroundColor: 'white', borderRadius: 16, marginBottom: 12, borderWidth: 1, borderColor: '#e2e8f0', overflow: 'hidden', elevation: 2, shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4 }}
@@ -592,7 +594,7 @@ export default function ServicesScreen({ route, navigation }: any) {
                     <View style={{ flex: 1, padding: 10 }}>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginBottom: 4 }}>
                         {isPremiumActive && (<View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#eff6ff', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#dbeafe' }}><Ionicons name="shield-checkmark" size={10} color="#1e40af" style={{ marginRight: 2 }} /><Text style={{ fontSize: 9, fontWeight: '700', color: '#1e40af' }}>Trusted</Text></View>)}
-                        {isSmartActive && !isPremiumActive && (<View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fefce8', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#fef08a' }}><Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} /><Text style={{ fontSize: 9, fontWeight: '700', color: '#92400e' }}>Recommended</Text></View>)}
+                        {(isSmartActive || isMaintenanceActive) && !isPremiumActive && (<View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#fefce8', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#fef08a' }}><Ionicons name="thumbs-up" size={10} color="#92400e" style={{ marginRight: 2 }} /><Text style={{ fontSize: 9, fontWeight: '700', color: '#92400e' }}>Recommended</Text></View>)}
                         {(item.tookVerification || item.isVerified || item.verifyMark || item.verificationStatus === 'verified') && (<View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0fdf4', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#bbf7d0' }}><Ionicons name="checkmark-circle" size={10} color="#15803d" style={{ marginRight: 2 }} /><Text style={{ fontSize: 9, fontWeight: '700', color: '#15803d' }}>Verified</Text></View>)}
                       </View>
                       <Text style={{ fontSize: 14, fontWeight: '700', color: '#1e293b', marginBottom: 2 }} numberOfLines={1}>{item.businessName}</Text>

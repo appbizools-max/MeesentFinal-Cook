@@ -2,12 +2,27 @@ import React, { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { Save, RefreshCcw, ShieldCheck, Crown, Zap, IndianRupee, Megaphone, UserCheck, Award } from 'lucide-react';
+import { 
+  Save, 
+  RefreshCw, 
+  ShieldCheck, 
+  Crown, 
+  Zap, 
+  Megaphone, 
+  UserCheck, 
+  Sparkles,
+  TrendingUp,
+  Award,
+  Check,
+  Briefcase,
+  Layers
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const PricingSettings = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [lastSynced, setLastSynced] = useState(null);
   const [pricing, setPricing] = useState({
     verification: 199,
     servicesVerification: 199,
@@ -37,6 +52,9 @@ export const PricingSettings = () => {
       monthly: 499,
       sixMonths: 2899,
       yearly: 5699
+    },
+    maintenancePlan: {
+      monthly: 199
     }
   });
 
@@ -45,6 +63,7 @@ export const PricingSettings = () => {
   }, []);
 
   const fetchPricing = async () => {
+    setLoading(true);
     try {
       const docSnap = await getDoc(doc(db, 'config', 'service_pricing'));
       if (docSnap.exists()) {
@@ -61,8 +80,12 @@ export const PricingSettings = () => {
             weekly: data.jobSeekerWeeklyPassPrice ?? data.jobSeekerPass?.weekly ?? 9,
             monthly: data.jobSeekerMonthlyPassPrice ?? data.jobSeekerPass?.monthly ?? 29,
             yearly: data.jobSeekerYearlyPassPrice ?? data.jobSeekerPass?.yearly ?? 199,
+          },
+          maintenancePlan: {
+            monthly: data.maintenancePlan?.monthly ?? data.maintenanceMonthly ?? 199
           }
         });
+        setLastSynced(new Date());
         setLoading(false);
         return;
       }
@@ -84,8 +107,12 @@ export const PricingSettings = () => {
             weekly: data.jobSeekerWeeklyPassPrice ?? data.jobSeekerPass?.weekly ?? 9,
             monthly: data.jobSeekerMonthlyPassPrice ?? data.jobSeekerPass?.monthly ?? 29,
             yearly: data.jobSeekerYearlyPassPrice ?? data.jobSeekerPass?.yearly ?? 199,
+          },
+          maintenancePlan: {
+            monthly: data.maintenancePlan?.monthly ?? data.maintenanceMonthly ?? 199
           }
         });
+        setLastSynced(new Date());
       }
     } catch (apiError) {
       console.error('Failed to load pricing from API:', apiError);
@@ -115,7 +142,8 @@ export const PricingSettings = () => {
     // 1. Try direct Firestore write
     try {
       await setDoc(doc(db, 'config', 'service_pricing'), payload, { merge: true });
-      toast.success('Pricing Configuration Saved & Synced Live!');
+      toast.success('Pricing configuration saved & published live');
+      setLastSynced(new Date());
       saved = true;
     } catch (fsErr) {
       console.warn('Direct Firestore write restricted/failed, trying backend server API...', fsErr);
@@ -131,7 +159,8 @@ export const PricingSettings = () => {
         });
         const resData = await response.json();
         if (resData.success) {
-          toast.success('Pricing Configuration Saved via Server!');
+          toast.success('Pricing configuration saved via backend server');
+          setLastSynced(new Date());
           saved = true;
         } else {
           throw new Error(resData.error || 'Server save failed');
@@ -145,127 +174,208 @@ export const PricingSettings = () => {
     setSaving(false);
   };
 
-  if (loading) {
-    return (
-      <Layout title="Pricing Settings">
-        <div className="flex items-center justify-center h-[70vh]">
-          <div className="relative">
-            <div className="w-16 h-16 border-4 border-primary/20 rounded-full animate-spin border-t-primary"></div>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <IndianRupee className="w-6 h-6 text-primary animate-pulse" />
-            </div>
-          </div>
-        </div>
-      </Layout>
-    );
-  }
-
-  const InputField = ({ label, value, onChange, highlight = false }) => (
+  const InputField = ({ label, value, onChange, badge, helper }) => (
     <div className="flex flex-col gap-1.5 w-full">
-      <label className="text-[11px] font-black text-slate-500 uppercase tracking-wider">
-        {label}
-      </label>
+      <div className="flex items-center justify-between">
+        <label className="text-xs font-semibold text-slate-700">
+          {label}
+        </label>
+        {badge && (
+          <span className="text-[10px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200/50">
+            {badge}
+          </span>
+        )}
+      </div>
       <div className="relative group w-full">
-        <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none z-10">
-          <span className={`font-black text-sm ${highlight ? 'text-primary' : 'text-slate-400 group-focus-within:text-slate-700'}`}>₹</span>
+        <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-600 transition-colors">
+          <span className="text-sm font-semibold">₹</span>
         </div>
         <input 
           type="number"
           value={value}
           onChange={onChange}
           onWheel={(e) => e.currentTarget.blur()}
-          className={`w-full pl-9 pr-4 py-3.5 bg-slate-50/80 border-2 ${highlight ? 'border-primary/20 focus:border-primary focus:bg-white' : 'border-slate-200 focus:border-slate-400 focus:bg-white'} rounded-2xl focus:ring-0 transition-all font-black text-slate-800 outline-none text-base shadow-inner [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none`}
+          className="w-full pl-8 pr-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-semibold text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
       </div>
+      {helper && (
+        <span className="text-[11px] text-slate-400">{helper}</span>
+      )}
     </div>
   );
 
-  return (
-    <Layout title="Subscription & Pricing Control">
-      <div className="max-w-6xl mx-auto space-y-10 animate-fade-in pb-10">
-        
-        {/* Header Section */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 bg-gradient-to-r from-primary/10 via-purple-50 to-transparent p-6 rounded-3xl border border-primary/10">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Revenue & Pricing Configuration</h1>
-            <p className="text-slate-500 font-medium mt-1">Manage global pricing tiers, verification fees, and job seeker passes across Meesent.</p>
+  if (loading) {
+    return (
+      <Layout title="Pricing Settings">
+        <div className="flex items-center justify-center h-[70vh]">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-10 h-10 border-3 border-slate-200 border-t-blue-600 rounded-full animate-spin"></div>
+            <p className="text-sm font-medium text-slate-500">Loading pricing configuration...</p>
           </div>
-          <button 
-            onClick={handleSave}
-            disabled={saving}
-            className="px-8 py-3.5 bg-slate-900 text-white rounded-2xl font-bold hover:bg-primary active:scale-95 transition-all disabled:opacity-50 flex items-center gap-2 shadow-xl shadow-slate-900/10 cursor-pointer"
-          >
-            {saving ? <RefreshCcw className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-            <span>{saving ? 'Syncing...' : 'Save & Publish'}</span>
-          </button>
         </div>
+      </Layout>
+    );
+  }
 
-        {/* SERVICES SECTION CONFIGURATION */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <div className="w-3 h-8 bg-blue-600 rounded-full"></div>
-            <div>
-              <h2 className="text-xl font-black text-slate-900">Services Module Configuration</h2>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Business Verification & Local Ads Rate</p>
+  return (
+    <Layout title="Pricing & Plans">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        
+        {/* Professional Header */}
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-7 shadow-sm">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2.5">
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  Pricing & Monetization Settings
+                </h1>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Live Config
+                </div>
+              </div>
+              <p className="text-sm text-slate-500">
+                Manage global rates for service verifications, job seeker passes, targeted pincode ads, and vendor subscription tiers.
+              </p>
+              {lastSynced && (
+                <p className="text-xs text-slate-400">
+                  Last synced: {lastSynced.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button 
+                type="button"
+                onClick={fetchPricing}
+                disabled={loading || saving}
+                className="px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-sm font-semibold flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 text-slate-500 ${loading ? 'animate-spin' : ''}`} />
+                <span>Reload</span>
+              </button>
+
+              <button 
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl text-sm font-semibold flex items-center gap-2 transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {saving ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                <span>{saving ? 'Saving changes...' : 'Save & Publish'}</span>
+              </button>
             </div>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-green-500/5 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-8 flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-500/20 shrink-0">
-                    <ShieldCheck className="w-7 h-7 text-white" />
+
+          {/* Quick Metrics Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Services Verification</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">₹{pricing.servicesVerification ?? pricing.verification ?? 199}</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Candidate Verification</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">₹{pricing.jobsVerification ?? 99}</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Weekly Seeker Pass</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">₹{pricing.jobSeekerWeeklyPassPrice ?? 9}</p>
+            </div>
+            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Smart Vendor Base</p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">₹{pricing.smallPlan?.monthly ?? 499} /mo</p>
+            </div>
+          </div>
+        </div>
+
+        {/* SECTION 1: SERVICES MODULE */}
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center shrink-0">
+              <Briefcase className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Services Module</h2>
+              <p className="text-xs text-slate-500">One-time provider onboarding verification and local geotargeted ads</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Lifetime Verification Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Business Lifetime Verification</h3>
+                      <p className="text-xs text-slate-500">Mandatory provider identity onboarding fee</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900">Services Lifetime Verification</h3>
-                    <p className="text-xs font-bold text-slate-500 mt-0.5 uppercase tracking-wider">One-Time Onboarding Fee</p>
-                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                    One-time
+                  </span>
                 </div>
-                <div>
+
+                <div className="pt-2">
                   <InputField 
-                    label="Services Verification Fee" 
+                    label="Verification Fee" 
                     value={pricing.servicesVerification ?? pricing.verification ?? 199} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({...pricing, servicesVerification: val, verification: val});
                     }}
-                    highlight={true}
+                    badge="₹ INR"
+                    helper="Charged when a service provider submits documents for KYC verification."
                   />
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden relative">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-8 flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20 shrink-0">
-                    <Megaphone className="w-7 h-7 text-white" />
+            {/* Targeted Ads Card */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <Megaphone className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Services Geotargeted Ads</h3>
+                      <p className="text-xs text-slate-500">Sponsored listing rates per postal pincode</p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900">Services Targeted Ads Rate</h3>
-                    <p className="text-xs font-bold text-slate-500 mt-0.5 uppercase tracking-wider">Rate Per Pincode</p>
-                  </div>
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                    Per Pincode
+                  </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
                   <InputField 
-                    label="Weekly Rate (₹/pincode/wk)" 
+                    label="Weekly Ad Rate" 
                     value={pricing.servicesPincodeAdWeekly ?? 29} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({...pricing, servicesPincodeAdWeekly: val});
                     }}
-                    highlight={true}
+                    badge="₹ / week"
+                    helper="7-day local visibility"
                   />
                   <InputField 
-                    label="Monthly Rate (₹/pincode/mo)" 
+                    label="Monthly Ad Rate" 
                     value={pricing.servicesPincodeAdMonthly ?? pricing.servicesPincodeAdPrice ?? pricing.pincodeAdPrice ?? 99} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({...pricing, servicesPincodeAdMonthly: val, servicesPincodeAdPrice: val, pincodeAdPrice: val});
                     }}
-                    highlight={true}
+                    badge="₹ / month"
+                    helper="30-day continuous banner"
                   />
                 </div>
               </div>
@@ -273,59 +383,58 @@ export const PricingSettings = () => {
           </div>
         </div>
 
-        {/* JOBS MODULE CONFIGURATION */}
-        <div className="space-y-4 pt-4">
-          <div className="flex items-center gap-3">
-            <div className="w-3 h-8 bg-purple-600 rounded-full"></div>
+        {/* SECTION 2: JOBS MODULE */}
+        <div className="space-y-4 pt-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center shrink-0">
+              <UserCheck className="w-4 h-4" />
+            </div>
             <div>
-              <h2 className="text-xl font-black text-slate-900">Jobs Module Configuration</h2>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Candidate Verification, Premium Passes & Job Ads Rate</p>
+              <h2 className="text-lg font-bold text-slate-900">Jobs & Candidate Module</h2>
+              <p className="text-xs text-slate-500">Candidate verification badge, seeker unlock passes, employer visibility, and job ads</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             
-            {/* Jobs Seeker Verification */}
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden relative flex flex-col justify-between">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-7 flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
-                    <ShieldCheck className="w-7 h-7 text-white" />
+            {/* Candidate Verification */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                    <UserCheck className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900">Jobs Candidate Verification</h3>
-                    <p className="text-xs font-bold text-slate-500 mt-0.5 uppercase tracking-wider">Genuine Candidate Badge</p>
+                    <h3 className="text-sm font-bold text-slate-900">Candidate Verification</h3>
+                    <p className="text-xs text-slate-500">Genuine Badge Fee</p>
                   </div>
                 </div>
-                <div>
-                  <InputField 
-                    label="Jobs Verification Fee" 
-                    value={pricing.jobsVerification ?? 99} 
-                    onChange={(e) => setPricing({...pricing, jobsVerification: parseInt(e.target.value) || 0})}
-                    highlight={true}
-                  />
-                </div>
+                <InputField 
+                  label="Verification Rate" 
+                  value={pricing.jobsVerification ?? 99} 
+                  onChange={(e) => setPricing({...pricing, jobsVerification: parseInt(e.target.value) || 0})}
+                  badge="One-time"
+                  helper="Grants verified trust badge on candidate profile."
+                />
               </div>
             </div>
 
-            {/* Jobs Premium Job Seeker Pass Pricing Controls */}
-            <div className="bg-white rounded-[32px] border-2 border-amber-400/40 shadow-md shadow-amber-500/5 overflow-hidden relative flex flex-col justify-between">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-7 flex flex-col gap-5 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/25 shrink-0">
-                    <Crown className="w-7 h-7 text-white" />
+            {/* Premium Job Seeker Pass */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-5 h-5 text-amber-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900">Premium Job Seeker Pass</h3>
-                    <p className="text-xs font-bold text-amber-600 mt-0.5 uppercase tracking-wider bg-amber-50 inline-block px-2 py-0.5 rounded-full border border-amber-200/60">Seeker Upgrade Tiers</p>
+                    <h3 className="text-sm font-bold text-slate-900">Job Seeker Pass</h3>
+                    <p className="text-xs text-slate-500">Employer Contact Access</p>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3 gap-3">
+                <div className="space-y-3">
                   <InputField 
-                    label="Weekly Pass (₹)" 
+                    label="Weekly Pass" 
                     value={pricing.jobSeekerWeeklyPassPrice ?? 9} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
@@ -335,10 +444,10 @@ export const PricingSettings = () => {
                         jobSeekerPass: { ...pricing.jobSeekerPass, weekly: val }
                       });
                     }}
-                    highlight={true}
+                    badge="7 Days"
                   />
                   <InputField 
-                    label="Monthly Pass (₹)" 
+                    label="Monthly Pass" 
                     value={pricing.jobSeekerMonthlyPassPrice ?? 29} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
@@ -348,10 +457,10 @@ export const PricingSettings = () => {
                         jobSeekerPass: { ...pricing.jobSeekerPass, monthly: val }
                       });
                     }}
-                    highlight={true}
+                    badge="30 Days"
                   />
                   <InputField 
-                    label="Annual Pass (₹)" 
+                    label="Annual Pass" 
                     value={pricing.jobSeekerYearlyPassPrice ?? 199} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
@@ -361,166 +470,253 @@ export const PricingSettings = () => {
                         jobSeekerPass: { ...pricing.jobSeekerPass, yearly: val }
                       });
                     }}
-                    highlight={true}
+                    badge="365 Days"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Jobs Targeted Ads Rate */}
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden relative flex flex-col justify-between">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-7 flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-700 flex items-center justify-center shadow-lg shadow-purple-500/20 shrink-0">
-                    <Megaphone className="w-7 h-7 text-white" />
+            {/* Jobs Geotargeted Ads */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                    <Megaphone className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900">Jobs Targeted Ads Rate</h3>
-                    <p className="text-xs font-bold text-slate-500 mt-0.5 uppercase tracking-wider">Rate Per Pincode</p>
+                    <h3 className="text-sm font-bold text-slate-900">Job Pincode Ads</h3>
+                    <p className="text-xs text-slate-500">Targeted Openings</p>
                   </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
+                <div className="space-y-3">
                   <InputField 
-                    label="Weekly Rate (₹/wk)" 
+                    label="Weekly Rate" 
                     value={pricing.jobsPincodeAdWeekly ?? 29} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({...pricing, jobsPincodeAdWeekly: val});
                     }}
-                    highlight={true}
+                    badge="₹ / week"
                   />
                   <InputField 
-                    label="Monthly Rate (₹/mo)" 
+                    label="Monthly Rate" 
                     value={pricing.jobsPincodeAdMonthly ?? pricing.jobsPincodeAdPrice ?? 99} 
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({...pricing, jobsPincodeAdMonthly: val, jobsPincodeAdPrice: val});
                     }}
-                    highlight={true}
+                    badge="₹ / month"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Job Top Visibility Upgrade Price (New) */}
-            <div className="bg-white rounded-[32px] border-2 border-blue-400/40 shadow-md shadow-blue-500/5 overflow-hidden relative flex flex-col justify-between">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 pointer-events-none"></div>
-              <div className="p-7 flex flex-col gap-6 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/25 shrink-0">
-                    <Zap className="w-7 h-7 text-white" />
+            {/* Top Visibility Upgrade */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-black text-slate-900">Top Visibility Upgrade</h3>
-                    <p className="text-xs font-bold text-blue-600 mt-0.5 uppercase tracking-wider bg-blue-50 inline-block px-2 py-0.5 rounded-full border border-blue-200/60">Employer 30-Day Boost</p>
+                    <h3 className="text-sm font-bold text-slate-900">Top Visibility Upgrade</h3>
+                    <p className="text-xs text-slate-500">Employer 30-Day Boost</p>
                   </div>
                 </div>
-                <div>
-                  <InputField 
-                    label="Top Visibility Fee (₹/month)" 
-                    value={pricing.jobTopVisibilityPrice ?? pricing.jobsTopVisibilityPrice ?? pricing.topVisibilityPrice ?? 99} 
-                    onChange={(e) => {
-                      const val = parseInt(e.target.value) || 0;
-                      setPricing({
-                        ...pricing, 
-                        jobTopVisibilityPrice: val,
-                        jobsTopVisibilityPrice: val,
-                        topVisibilityPrice: val
-                      });
-                    }}
-                    highlight={true}
-                  />
-                </div>
+                <InputField 
+                  label="Visibility Boost Rate" 
+                  value={pricing.jobTopVisibilityPrice ?? pricing.jobsTopVisibilityPrice ?? pricing.topVisibilityPrice ?? 99} 
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value) || 0;
+                    setPricing({
+                      ...pricing, 
+                      jobTopVisibilityPrice: val,
+                      jobsTopVisibilityPrice: val,
+                      topVisibilityPrice: val
+                    });
+                  }}
+                  badge="30 Days"
+                  helper="Pin job post to top of candidate feed for 30 consecutive days."
+                />
               </div>
             </div>
 
           </div>
         </div>
 
-        {/* VENDOR SUBSCRIPTION PLANS CONFIGURATION */}
-        <div className="space-y-4 pt-4">
-          <div className="flex items-center gap-3">
-            <div className="w-3 h-8 bg-indigo-600 rounded-full"></div>
+        {/* SECTION 3: VENDOR SUBSCRIPTION TIERS */}
+        <div className="space-y-4 pt-2">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/60 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
             <div>
-              <h2 className="text-xl font-black text-slate-900">Vendor Subscription Tier Plans</h2>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Global Business Membership Tiers</p>
+              <h2 className="text-lg font-bold text-slate-900">Vendor Subscription Plans</h2>
+              <p className="text-xs text-slate-500">Business membership tiers, verified leads entitlement, and profile maintenance rates</p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            {/* Premium Plan Settings */}
-            <div className="bg-white rounded-[32px] border-2 border-primary/10 shadow-xl shadow-primary/5 overflow-hidden flex flex-col relative group">
-              <div className="absolute inset-0 bg-gradient-to-b from-primary/[0.03] to-transparent pointer-events-none"></div>
-              
-              <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-white/50 backdrop-blur-sm relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Crown className="w-6 h-6 text-primary" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            {/* Premium Plan (Big Plan) */}
+            <div className="bg-white rounded-2xl border-2 border-blue-600/30 p-6 shadow-sm flex flex-col justify-between relative hover:border-blue-600/50 transition-colors">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <Crown className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Premium Plan</h3>
+                      <p className="text-xs text-slate-500">High Volume / Big Plan</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900">Premium Plan (Big Plan)</h2>
-                    <p className="text-[10px] font-bold text-primary uppercase tracking-widest mt-0.5 bg-primary/10 inline-block px-2 py-0.5 rounded-full">Top Tier Setup</p>
-                  </div>
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
+                    Top Tier
+                  </span>
                 </div>
-              </div>
 
-              <div className="p-8 space-y-6 relative z-10 flex-1">
-                <InputField 
-                  label="Monthly Subscription" 
-                  value={pricing.bigPlan.monthly} 
-                  onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, monthly: parseInt(e.target.value) || 0}})}
-                />
-                <InputField 
-                  label="6 Months Subscription" 
-                  value={pricing.bigPlan.sixMonths} 
-                  onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, sixMonths: parseInt(e.target.value) || 0}})}
-                />
-                <div className="relative">
+                <div className="space-y-4">
                   <InputField 
-                    label="Yearly Subscription (Best Value)" 
+                    label="Monthly Rate" 
+                    value={pricing.bigPlan.monthly} 
+                    onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, monthly: parseInt(e.target.value) || 0}})}
+                    badge="1 Month"
+                  />
+                  <InputField 
+                    label="6-Month Rate" 
+                    value={pricing.bigPlan.sixMonths} 
+                    onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, sixMonths: parseInt(e.target.value) || 0}})}
+                    badge="6 Months"
+                  />
+                  <InputField 
+                    label="Yearly Rate" 
                     value={pricing.bigPlan.yearly} 
                     onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, yearly: parseInt(e.target.value) || 0}})}
+                    badge="12 Months"
                   />
                 </div>
               </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Maximum priority lead delivery</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>Verified Gold Business badge</span>
+                </div>
+              </div>
             </div>
 
-            {/* Smart Plan Settings */}
-            <div className="bg-white rounded-[32px] border border-slate-200 shadow-lg shadow-slate-200/50 overflow-hidden flex flex-col relative group hover:border-slate-300 transition-colors">
-              
-              <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 relative z-10">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-orange-100 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    <Zap className="w-6 h-6 text-orange-500" />
+            {/* Smart Plan (Small Plan) */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <Zap className="w-5 h-5 text-amber-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Smart Plan</h3>
+                      <p className="text-xs text-slate-500">Standard / Small Plan</p>
+                    </div>
                   </div>
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900">Smart Plan (Small Plan)</h2>
-                    <p className="text-[10px] font-bold text-orange-600 uppercase tracking-widest mt-0.5 bg-orange-100 inline-block px-2 py-0.5 rounded-full">Essential Setup</p>
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    Essential
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  <InputField 
+                    label="Monthly Rate" 
+                    value={pricing.smallPlan.monthly} 
+                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, monthly: parseInt(e.target.value) || 0}})}
+                    badge="1 Month"
+                  />
+                  <InputField 
+                    label="6-Month Rate" 
+                    value={pricing.smallPlan.sixMonths} 
+                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, sixMonths: parseInt(e.target.value) || 0}})}
+                    badge="6 Months"
+                  />
+                  <InputField 
+                    label="Yearly Rate" 
+                    value={pricing.smallPlan.yearly} 
+                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, yearly: parseInt(e.target.value) || 0}})}
+                    badge="12 Months"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <Check className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <span>Regular verified local leads</span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <Check className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                  <span>Standard listing search ranking</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Profile Maintenance Plan */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
+              <div className="space-y-6">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 border border-slate-200 flex items-center justify-center shrink-0">
+                      <Award className="w-5 h-5 text-emerald-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900">Profile Maintenance</h3>
+                      <p className="text-xs text-slate-500">Presence Protection Plan</p>
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                    Monthly
+                  </span>
+                </div>
+
+                <div className="space-y-4">
+                  <InputField 
+                    label="Monthly Subscription Rate" 
+                    value={pricing.maintenancePlan?.monthly ?? 199} 
+                    onChange={(e) => setPricing({...pricing, maintenancePlan: {...pricing.maintenancePlan, monthly: parseInt(e.target.value) || 0}})}
+                    badge="Per Month"
+                    helper="Retains verified status and keeps profile public above free listings."
+                  />
+
+                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/70 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 text-slate-700 font-medium">
+                      <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Recommended Star badge displayed</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-700 font-medium">
+                      <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>Active business search index</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-slate-400 font-normal">
+                      <span className="w-3.5 text-center text-slate-300">✕</span>
+                      <span>No guaranteed leads included</span>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="p-8 space-y-6 relative z-10 flex-1 bg-white">
-                <InputField 
-                  label="Monthly Subscription" 
-                  value={pricing.smallPlan.monthly} 
-                  onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, monthly: parseInt(e.target.value) || 0}})}
-                />
-                <InputField 
-                  label="6 Months Subscription" 
-                  value={pricing.smallPlan.sixMonths} 
-                  onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, sixMonths: parseInt(e.target.value) || 0}})}
-                />
-                <InputField 
-                  label="Yearly Subscription" 
-                  value={pricing.smallPlan.yearly} 
-                  onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, yearly: parseInt(e.target.value) || 0}})}
-                />
+              <div className="mt-6 pt-4 border-t border-slate-100">
+                <p className="text-[11px] text-slate-400">
+                  Ideal for seasonal or retaining existing business rating without purchasing fresh lead packages.
+                </p>
               </div>
             </div>
+
           </div>
         </div>
+
       </div>
     </Layout>
   );

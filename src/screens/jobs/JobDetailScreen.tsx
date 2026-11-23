@@ -332,7 +332,7 @@ const JobDetailScreen = () => {
       const salaryText = job.salary ? `\n💰 Salary: ₹${job.salary}` : '';
       const locationText = job.location ? `\n📍 Location: ${job.location}` : '';
 
-      const shareContent = `💼 Job Title: ${titleText}${companyText}${salaryText}${locationText}\n\n📲 Apply now on Messent App:\n${playStoreUrl}`;
+      const shareContent = `💼 Job Title: ${titleText}${companyText}${salaryText}${locationText}\n\n📲 View on Messent App:\n${playStoreUrl}`;
 
       await Share.share({
         message: shareContent,
@@ -384,6 +384,9 @@ const JobDetailScreen = () => {
             status: 'Applied',
             createdAt: serverTimestamp()
           });
+          try {
+            await updateDoc(doc(db, 'jobs', jobId), { applicationsCount: increment(1) });
+          } catch (e) {}
         }
       } catch (err) {
         console.warn("Failed to track application in Firestore:", err);
@@ -432,6 +435,9 @@ const JobDetailScreen = () => {
             status: 'Applied',
             createdAt: serverTimestamp()
           });
+          try {
+            await updateDoc(doc(db, 'jobs', jobId), { applicationsCount: increment(1) });
+          } catch (e) {}
         }
       } catch (err) {
         console.warn("Failed to track call application in Firestore:", err);
@@ -516,6 +522,9 @@ const JobDetailScreen = () => {
           status: 'Applied',
           createdAt: serverTimestamp(),
         });
+        try {
+          await updateDoc(doc(db, 'jobs', jobId), { applicationsCount: increment(1) });
+        } catch (e) {}
       } else {
         const appDocRef = snap.docs[0].ref;
         await updateDoc(appDocRef, {
@@ -831,26 +840,11 @@ const JobDetailScreen = () => {
             </View>
           </View>
 
-          {/* Header Action Buttons (mockup style) */}
+          {/* Header Action Buttons */}
           <View style={[styles.headerRightCol, { marginTop: 12, justifyContent: 'flex-start', alignSelf: 'flex-start' }]}>
             <TouchableOpacity style={styles.saveBadgeBtn} onPress={handleShare}>
               <Ionicons name="share-social-outline" size={14} color="#2563EB" />
               <Text style={styles.saveBadgeText}>Share</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.applyBadgeBtn,
-                hasApplied && { backgroundColor: '#16a34a', shadowColor: '#16a34a' }
-              ]}
-              onPress={handleApply}
-              disabled={hasApplied}
-            >
-              {hasApplied ? (
-                <Ionicons name="checkmark-circle" size={12} color="#FFF" style={{ marginRight: 2 }} />
-              ) : (
-                <FontAwesome5 name="paper-plane" size={11} color="#FFF" style={{ marginRight: 4 }} />
-              )}
-              <Text style={styles.applyBadgeText}>{hasApplied ? "Applied" : "Apply Now"}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -950,22 +944,83 @@ const JobDetailScreen = () => {
           )}
         </View>
 
+        {/* Government Official Source Link */}
+        {(() => {
+          const isGovt = job.category && (
+            job.category.toLowerCase().includes('govt') ||
+            job.category.toLowerCase().includes('central') ||
+            job.category.toLowerCase().includes('state')
+          );
+          const sourceLink = (job.sourceLink || job.applyLink || job.sourceUrl || job.applyUrl || job.url || '').trim();
+          if (!isGovt || !sourceLink) return null;
+
+          return (
+            <View style={{ paddingHorizontal: 20, marginTop: 14, marginBottom: 4 }}>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={{
+                  backgroundColor: '#EFF6FF',
+                  borderRadius: 12,
+                  padding: 14,
+                  borderWidth: 1,
+                  borderColor: '#BFDBFE',
+                }}
+                onPress={() => {
+                  let url = sourceLink;
+                  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                    url = `https://${url}`;
+                  }
+                  Linking.openURL(url).catch(() => {
+                    Alert.alert('Link Error', 'Unable to open source link in browser.');
+                  });
+                }}
+                accessibilityRole="link"
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <Ionicons name="link" size={15} color="#0035a0" />
+                    <Text style={{ fontSize: 13, fontWeight: '800', color: '#0F172A' }}>Source Link:</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+                    <Text
+                      style={{ fontSize: 13, fontWeight: '700', color: '#0035a0', textDecorationLine: 'underline', flexShrink: 1 }}
+                      numberOfLines={2}
+                      onPress={() => {
+                        let url = sourceLink;
+                        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                          url = `https://${url}`;
+                        }
+                        Linking.openURL(url).catch(() => {
+                          Alert.alert('Link Error', 'Unable to open source link in browser.');
+                        });
+                      }}
+                    >
+                      {sourceLink}
+                    </Text>
+                    <Ionicons name="open-outline" size={13} color="#0035a0" style={{ marginLeft: 4 }} />
+                  </View>
+                </View>
+              </TouchableOpacity>
+            </View>
+          );
+        })()}
+
         {/* Government App Disclaimer Box */}
-        <View style={{ paddingHorizontal: 20, marginTop: 24, marginBottom: 10 }}>
+        <View style={{ paddingHorizontal: 20, marginTop: 16, marginBottom: 10 }}>
           <View style={{
-            backgroundColor: '#FEF2F2',
+            backgroundColor: '#F0FDF4',
             borderRadius: 12,
             padding: 16,
             borderWidth: 1,
-            borderColor: '#FECACA',
+            borderColor: '#BBF7D0',
           }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6, gap: 6 }}>
-              <Ionicons name="information-circle-outline" size={18} color="#991B1B" />
-              <Text style={{ fontSize: 13, fontWeight: '800', color: '#991B1B' }}>
+              <Ionicons name="information-circle-outline" size={18} color="#15803D" />
+              <Text style={{ fontSize: 13, fontWeight: '800', color: '#15803D' }}>
                 Important Disclaimer
               </Text>
             </View>
-            <Text style={{ fontSize: 12, color: '#7F1D1D', lineHeight: 17, fontWeight: '500' }}>
+            <Text style={{ fontSize: 12, color: '#166534', lineHeight: 17, fontWeight: '500' }}>
               MEESENT is not an official government app and has no government affiliation. Job info is gathered from public official portals. Please verify details on official websites before applying.
             </Text>
           </View>
@@ -994,7 +1049,7 @@ const JobDetailScreen = () => {
           ) : (
             <View style={styles.resumeUploadBox}>
               <Ionicons name="document-text-outline" size={18} color="#64748B" />
-              <Text style={styles.resumeUploadText}>Attach your resume to apply</Text>
+              <Text style={styles.resumeUploadText}>Attach your resume (Optional)</Text>
               <TouchableOpacity onPress={handleUploadResume}>
                 <Text style={styles.resumeUploadLink}>Upload</Text>
               </TouchableOpacity>

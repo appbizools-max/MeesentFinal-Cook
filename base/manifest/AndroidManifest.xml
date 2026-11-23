@@ -1,0 +1,1317 @@
+
+÷ﬁ
+9
+android*http://schemas.android.com/apk/res/androidmanifest"packagecom.messent.app"L
+*http://schemas.android.com/apk/res/androidversionCode29"(õÑÑ2:0"E
+*http://schemas.android.com/apk/res/androidversionName1.2.9(úÑÑ"R
+*http://schemas.android.com/apk/res/androidcompileSdkVersion36"(ÚäÑ2:0$"(platformBuildVersionCode36"2:0$"P
+*http://schemas.android.com/apk/res/androidcompileSdkVersionCodename16(ÛäÑ"(platformBuildVersionName16"2:0*
+
+    !*∂
+≠uses-sdk"N
+*http://schemas.android.com/apk/res/androidminSdkVersion24"(åÑÑ2:0"Q
+*http://schemas.android.com/apk/res/androidtargetSdkVersion36"(ÑÑ2:0$*
+
+    	(*}
+uuses-permission"b
+*http://schemas.android.com/apk/res/androidname)android.permission.ACCESS_COARSE_LOCATION(ÉÄÑ*
+    P*{
+suses-permission"`
+*http://schemas.android.com/apk/res/androidname'android.permission.ACCESS_FINE_LOCATION(ÉÄÑ*
+    N*m
+euses-permission"R
+*http://schemas.android.com/apk/res/androidnameandroid.permission.CAMERA(ÉÄÑ*
+    @*o
+guses-permission"T
+*http://schemas.android.com/apk/res/androidnameandroid.permission.INTERNET(ÉÄÑ*
+    B*|
+tuses-permission"a
+*http://schemas.android.com/apk/res/androidname(android.permission.READ_EXTERNAL_STORAGE(ÉÄÑ*
+    O*s
+kuses-permission"X
+*http://schemas.android.com/apk/res/androidnameandroid.permission.RECORD_AUDIO(ÉÄÑ*
+    F*z
+ruses-permission"_
+*http://schemas.android.com/apk/res/androidname&android.permission.SYSTEM_ALERT_WINDOW(ÉÄÑ*
+    M*n
+fuses-permission"S
+*http://schemas.android.com/apk/res/androidnameandroid.permission.VIBRATE(ÉÄÑ*
+    A*}
+uuses-permission"b
+*http://schemas.android.com/apk/res/androidname)android.permission.WRITE_EXTERNAL_STORAGE(ÉÄÑ*
+    P*{
+suses-permission"`
+*http://schemas.android.com/apk/res/androidname'com.google.android.gms.permission.AD_ID(ÉÄÑ*
+
+    N*»/
+ø/queries*	
+        *î
+ãintent*
+            *e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑ*
+
+            @*n
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑ*
+
+            I*P
+Hdata"@
+*http://schemas.android.com/apk/res/androidschemehttps(ßÄÑ*	
+        +*	
+        *¶
+ùintent*
+            *i
+aaction"W
+*http://schemas.android.com/apk/res/androidnameorg.chromium.intent.action.PAY(ÉÄÑ*	
+        D*	
+         *≤
+©intent*
+            !*u
+maction"c
+*http://schemas.android.com/apk/res/androidname*org.chromium.intent.action.IS_READY_TO_PAY(ÉÄÑ"*	
+        "P!*	
+        #*π
+∞intent*
+            $*|
+taction"j
+*http://schemas.android.com/apk/res/androidname1org.chromium.intent.action.UPDATE_PAYMENT_DETAILS(ÉÄÑ%*	
+        %W$*	 &*	
+        &/*°
+òintent*
+            '*n
+faction"\
+*http://schemas.android.com/apk/res/androidname#android.intent.action.OPEN_DOCUMENT(ÉÄÑ(*
+
+            (I*l
+dcategory"X
+*http://schemas.android.com/apk/res/androidnameandroid.intent.category.DEFAULT(ÉÄÑ**
+            *G*m
+ecategory"Y
+*http://schemas.android.com/apk/res/androidname android.intent.category.OPENABLE(ÉÄÑ+*
+
+            +H*P
+Hdata"@
+*http://schemas.android.com/apk/res/androidmimeType*/*(¶ÄÑ-*	
+        -+'*	 .*	
+        ./*∞
+ßintent*
+            /*s
+kaction"a
+*http://schemas.android.com/apk/res/androidname(android.intent.action.OPEN_DOCUMENT_TREE(ÉÄÑ0*	
+        0N/*	
+        1*¬
+πintent*
+
+            2*
+            4Y*m
+eaction"[
+*http://schemas.android.com/apk/res/androidname"android.media.action.IMAGE_CAPTURE(ÉÄÑ5*	
+        5H2*	
+        6*…
+¿intent*
+
+            7*
+            9T*t
+laction"b
+*http://schemas.android.com/apk/res/androidname)android.media.action.ACTION_VIDEO_CAPTURE(ÉÄÑ:*	
+        :O7*	
+        ;*§
+õintent*
+
+            <*
+            >B*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.SEND(ÉÄÑ?*
+
+            ?@*P
+Hdata"@
+*http://schemas.android.com/apk/res/androidmimeType*/*(¶ÄÑA*	
+        A+<*	
+        B*Ã
+√intent*
+            C*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑD*
+
+            D@*è
+Üdata"@
+*http://schemas.android.com/apk/res/androidmimeType*/*(¶ÄÑ"<
+*http://schemas.android.com/apk/res/androidscheme*(ßÄÑF*	
+        H%C*	
+        I*î
+ãintent*
+            J*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑK*
+
+            K@*n
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑM*
+
+            MI*œ
+∆data"<
+*http://schemas.android.com/apk/res/androidhostpay(®ÄÑ"@
+*http://schemas.android.com/apk/res/androidmimeType*/*(¶ÄÑ">
+*http://schemas.android.com/apk/res/androidschemeupi(ßÄÑO*	
+        R'J*	
+        S*¢
+ôintent*
+            T*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.MAIN(ÉÄÑU*	
+        U@T*	 V*	
+        V1*	
+        W&*ª
+≤intent*
+            X*~
+vaction"l
+*http://schemas.android.com/apk/res/androidname3android.support.customtabs.action.CustomTabsService(ÉÄÑY*	
+        YYX*	 Z*	
+        Z3*	
+        ['*ß
+ûintent*
+            \*g
+_action"U
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.INSERT(ÉÄÑ]*
+
+            ]B*i
+adata"Y
+*http://schemas.android.com/apk/res/androidmimeTypevnd.android.cursor.dir/event(¶ÄÑ_*	
+        _D\*	
+        `*ä
+Åintent*
+            a*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑb*
+
+            b@*N
+Fdata">
+*http://schemas.android.com/apk/res/androidschemesms(ßÄÑd*	
+        d)a*	
+        e*â
+Äintent*
+            f*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.DIAL(ÉÄÑg*
+
+            g@*M
+Edata"=
+*http://schemas.android.com/apk/res/androidpathtel:(™ÄÑi*	
+        i(f*	
+        j*∑
+Æintent*
+            k*z
+raction"h
+*http://schemas.android.com/apk/res/androidname/androidx.camera.extensions.action.VENDOR_ACTION(ÉÄÑl*	
+        lUk*	
+        m*ö
+ëintent*
+            n*l
+daction"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.action.GET_CONTENT(ÉÄÑo*
+
+            oG*m
+ecategory"Y
+*http://schemas.android.com/apk/res/androidname android.intent.category.OPENABLE(ÉÄÑq*
+
+            qH*P
+Hdata"@
+*http://schemas.android.com/apk/res/androidmimeType*/*(¶ÄÑs*	
+        s+n*	
+        t*ä
+Åintent*
+            u*e
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑv*
+
+            v@*N
+Fdata">
+*http://schemas.android.com/apk/res/androidschemeupi(ßÄÑx*	
+        x)u*	
+        y*	
+        ~*í
+âintent*
+            *f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑÄ*
+
+            Ä@*S
+Jdata"B
+*http://schemas.android.com/apk/res/androidschemecredpay(ßÄÑÇ*	
+        Ç-*
+    É*
+
+    Ñ*q
+huses-permission"U
+*http://schemas.android.com/apk/res/androidnameandroid.permission.WAKE_LOCK(ÉÄÑÜ*
+    ÜC*|
+suses-permission"`
+*http://schemas.android.com/apk/res/androidname'android.permission.ACCESS_NETWORK_STATE(ÉÄÑá*
+    áN*~
+uuses-permission"b
+*http://schemas.android.com/apk/res/androidname)android.permission.RECEIVE_BOOT_COMPLETED(ÉÄÑà*
+    àP*z
+quses-permission"^
+*http://schemas.android.com/apk/res/androidname%android.permission.POST_NOTIFICATIONS(ÉÄÑâ*
+    âL*k
+buses-permission"O
+*http://schemas.android.com/apk/res/androidnameandroid.permission.NFC(ÉÄÑä*
+
+    ä=*∂
+¨uses-feature"M
+*http://schemas.android.com/apk/res/androidnameandroid.hardware.nfc(ÉÄÑ"M
+*http://schemas.android.com/apk/res/androidrequiredfalse"å(éÖÑ2:@ å*
+
+    é#*
+vuses-permission"c
+*http://schemas.android.com/apk/res/androidname*android.permission.ACCESS_ADSERVICES_AD_ID(ÉÄÑê*
+    êQ*Ö
+|uses-permission"i
+*http://schemas.android.com/apk/res/androidname0android.permission.ACCESS_ADSERVICES_ATTRIBUTION(ÉÄÑë*
+    ëW*Ä
+wuses-permission"d
+*http://schemas.android.com/apk/res/androidname+android.permission.ACCESS_ADSERVICES_TOPICS(ÉÄÑí*
+ íR*
+    í£*
+vuses-permission"c
+*http://schemas.android.com/apk/res/androidname*com.google.android.c2dm.permission.RECEIVE(ÉÄÑì*
+    ìQ*ê
+Üuses-permission"s
+*http://schemas.android.com/apk/res/androidname:com.google.android.providers.gsf.permission.READ_GSERVICES(ÉÄÑî*
+    îa*z
+quses-permission"^
+*http://schemas.android.com/apk/res/androidname%android.permission.FOREGROUND_SERVICE(ÉÄÑï*
+
+    ïL*ø
+µuses-feature"W
+*http://schemas.android.com/apk/res/androidglEsVersion
+0x00020000"ó(ÅÖÑ2:8ÄÄ"L
+*http://schemas.android.com/apk/res/androidrequiredtrue"ó(éÖÑ2:@ó*
+
+    ô"*„
+Ÿ
+permission"q
+*http://schemas.android.com/apk/res/androidname8com.messent.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION(ÉÄÑ"X
+*http://schemas.android.com/apk/res/androidprotectionLevel	signature"õ(âÄÑ2:8õ*
+
+    ù.*é
+Ñuses-permission"q
+*http://schemas.android.com/apk/res/androidname8com.messent.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION(ÉÄÑü*
+    ü_*ú
+íuses-permission"
+*http://schemas.android.com/apk/res/androidnameFcom.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE(ÉÄÑ†*
+ †m*
+    †Ç*
+    °\*
+    ¢]*
+    £`*
+    §b*
+    •*É
+zuses-permission"g
+*http://schemas.android.com/apk/res/androidname.com.sec.android.provider.badge.permission.READ(ÉÄÑ¶*
+    ¶U*Ñ
+{uses-permission"h
+*http://schemas.android.com/apk/res/androidname/com.sec.android.provider.badge.permission.WRITE(ÉÄÑß*
+ ßV*
+    ßg*~
+uuses-permission"b
+*http://schemas.android.com/apk/res/androidname)com.htc.launcher.permission.READ_SETTINGS(ÉÄÑ®*
+    ®P*Ä
+wuses-permission"d
+*http://schemas.android.com/apk/res/androidname+com.htc.launcher.permission.UPDATE_SHORTCUT(ÉÄÑ©*
+ ©R*
+    ©d*Ö
+|uses-permission"i
+*http://schemas.android.com/apk/res/androidname0com.sonyericsson.home.permission.BROADCAST_BADGE(ÉÄÑ™*
+    ™W*ä
+Äuses-permission"m
+*http://schemas.android.com/apk/res/androidname4com.sonymobile.home.permission.PROVIDER_INSERT_BADGE(ÉÄÑ´*
+ ´[*
+    ´m*Å
+xuses-permission"e
+*http://schemas.android.com/apk/res/androidname,com.anddoes.launcher.permission.UPDATE_COUNT(ÉÄÑ¨*
+ ¨S*
+    ¨f*Ä
+wuses-permission"d
+*http://schemas.android.com/apk/res/androidname+com.majeur.launcher.permission.UPDATE_BADGE(ÉÄÑ≠*
+ ≠R*
+    ≠f*à
+uses-permission"l
+*http://schemas.android.com/apk/res/androidname3com.huawei.android.launcher.permission.CHANGE_BADGE(ÉÄÑÆ*
+    ÆZ*ä
+Äuses-permission"m
+*http://schemas.android.com/apk/res/androidname4com.huawei.android.launcher.permission.READ_SETTINGS(ÉÄÑØ*
+    Ø[*ã
+Åuses-permission"n
+*http://schemas.android.com/apk/res/androidname5com.huawei.android.launcher.permission.WRITE_SETTINGS(ÉÄÑ∞*
+ ∞\*
+    ∞m*v
+muses-permission"Z
+*http://schemas.android.com/apk/res/androidname!android.permission.READ_APP_BADGE(ÉÄÑ±*
+ ±H*
+    ±Z*
+vuses-permission"c
+*http://schemas.android.com/apk/res/androidname*com.oppo.launcher.permission.READ_SETTINGS(ÉÄÑ≤*
+    ≤Q*Ä
+wuses-permission"d
+*http://schemas.android.com/apk/res/androidname+com.oppo.launcher.permission.WRITE_SETTINGS(ÉÄÑ≥*
+ ≥R*
+    ≥d*Ö
+|uses-permission"i
+*http://schemas.android.com/apk/res/androidname0me.everything.badger.permission.BADGE_COUNT_READ(ÉÄÑ¥*
+    ¥W*Ü
+}uses-permission"j
+*http://schemas.android.com/apk/res/androidname1me.everything.badger.permission.BADGE_COUNT_WRITE(ÉÄÑµ*
+ µX*
+    µï*~
+uuses-permission"b
+*http://schemas.android.com/apk/res/androidname)android.permission.READ_BASIC_PHONE_STATE(ÉÄÑ∂*
+
+    ∂P*ˇÙ
+ÙÙapplication"O
+*http://schemas.android.com/apk/res/androidallowBackuptrue"∏(ÄÖÑ2:@"n
+*http://schemas.android.com/apk/res/androidappComponentFactory&androidx.core.app.CoreComponentFactory(˙äÑ"`
+*http://schemas.android.com/apk/res/androidenableOnBackInvokedCallbackfalse"∏(ÏåÑ2:@ "V
+*http://schemas.android.com/apk/res/androidextractNativeLibsfalse"∏(ÍâÑ2:@ "q
+*http://schemas.android.com/apk/res/androidicon@mipmap/ic_launcher"∏(ÇÄÑ2
+ÄÄ∏¯mipmap/ic_launcher0"l
+*http://schemas.android.com/apk/res/androidlabel@string/app_name"∏(ÅÄÑ2
+°Äƒ¯string/app_name0"X
+*http://schemas.android.com/apk/res/androidnamecom.messent.app.MainApplication(ÉÄÑ"Ç
+*http://schemas.android.com/apk/res/android	roundIcon@mipmap/ic_launcher_round"∏(¨äÑ2$
+"ÇÄ∏¯mipmap/ic_launcher_round0"O
+*http://schemas.android.com/apk/res/androidsupportsRtltrue"∏(ØáÑ2:@"j
+*http://schemas.android.com/apk/res/androidtheme@style/AppTheme"∏(ÄÄÑ2
+çÄ»¯style/AppTheme0*	
+        ¬)*€
+—	meta-data"b
+*http://schemas.android.com/apk/res/androidname)com.google.android.gms.ads.APPLICATION_ID(ÉÄÑ"`
+*http://schemas.android.com/apk/res/androidvalue&ca-app-pub-6882525720998233~4257413896(§ÄÑ√*	
+        ≈E*Œ
+ƒ	meta-data"l
+*http://schemas.android.com/apk/res/androidname3com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING(ÉÄÑ"I
+*http://schemas.android.com/apk/res/androidvaluetrue"∆(§ÄÑ2:@∆*	
+        »#*“
+»	meta-data"p
+*http://schemas.android.com/apk/res/androidname7com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION(ÉÄÑ"I
+*http://schemas.android.com/apk/res/androidvaluetrue"…(§ÄÑ2:@…*	
+        À#*ñ
+å	meta-data"q
+*http://schemas.android.com/apk/res/androidname8com.google.firebase.messaging.default_notification_color(ÉÄÑ"ã
+*http://schemas.android.com/apk/res/androidresource@color/notification_icon_color"Ã(•ÄÑ2)
+'àÜî¯color/notification_icon_color0Ã*	
+        Œ@*è
+Ö	meta-data"p
+*http://schemas.android.com/apk/res/androidname7com.google.firebase.messaging.default_notification_icon(ÉÄÑ"Ö
+*http://schemas.android.com/apk/res/androidresource@drawable/notification_icon"œ(•ÄÑ2&
+$àÇú¯drawable/notification_icon0œ*	
+        —=*ì
+â	meta-data"n
+*http://schemas.android.com/apk/res/androidname5expo.modules.notifications.default_notification_color(ÉÄÑ"ã
+*http://schemas.android.com/apk/res/androidresource@color/notification_icon_color"“(•ÄÑ2)
+'àÜî¯color/notification_icon_color0“*	
+        ‘@*å
+Ç	meta-data"m
+*http://schemas.android.com/apk/res/androidname4expo.modules.notifications.default_notification_icon(ÉÄÑ"Ö
+*http://schemas.android.com/apk/res/androidresource@drawable/notification_icon"’(•ÄÑ2&
+$àÇú¯drawable/notification_icon0’*	
+        ◊=*∏
+Æ	meta-data"U
+*http://schemas.android.com/apk/res/androidnameexpo.modules.updates.ENABLED(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvaluefalse"ÿ(§ÄÑ2:@ ÿ*	
+        ⁄$*√
+π	meta-data"j
+*http://schemas.android.com/apk/res/androidname1expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH(ÉÄÑ"@
+*http://schemas.android.com/apk/res/androidvalueALWAYS(§ÄÑ€*	
+        ›%*»
+æ	meta-data"i
+*http://schemas.android.com/apk/res/androidname0expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS(ÉÄÑ"F
+*http://schemas.android.com/apk/res/androidvalue0"ﬁ(§ÄÑ2:0 ﬁ*
+
+
+        ‡ * 
+¿activity"ß
+*http://schemas.android.com/apk/res/androidconfigChangesYkeyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|locale|layoutDirection"‚(üÄÑ2:8¥O"L
+*http://schemas.android.com/apk/res/androidexportedtrue"‚(êÄÑ2:@"T
+*http://schemas.android.com/apk/res/android
+launchMode
+singleTask"‚(ùÄÑ2:0"U
+*http://schemas.android.com/apk/res/androidnamecom.messent.app.MainActivity(ÉÄÑ"Y
+*http://schemas.android.com/apk/res/androidscreenOrientationportrait"‚(ûÄÑ2:0"Ü
+*http://schemas.android.com/apk/res/androidtheme@style/Theme.App.SplashScreen"‚(ÄÄÑ2(
+&úÑ»¯style/Theme.App.SplashScreen0"_
+*http://schemas.android.com/apk/res/androidwindowSoftInputModeadjustResize"‚(´ÑÑ2:8*
+            È8*¬
+∏intent-filter*
+                Í*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.MAIN(ÉÄÑÎ*
+
+                ÎD*n
+ecategory"Y
+*http://schemas.android.com/apk/res/androidname android.intent.category.LAUNCHER(ÉÄÑÌ*
+            ÌLÍ*
+            Ó*¿
+∂intent-filter*
+                Ô*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑ*
+
+                D*m
+dcategory"X
+*http://schemas.android.com/apk/res/androidnameandroid.intent.category.DEFAULT(ÉÄÑÚ*
+                ÚK*o
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑÛ*
+
+                ÛM*S
+Jdata"B
+*http://schemas.android.com/apk/res/androidschememeesent(ßÄÑı*
+            ı1Ô*	
+        ˆ‚*
+
+
+        ˜*—
+«	meta-data"n
+*http://schemas.android.com/apk/res/androidname5com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvaluefalse"˘(§ÄÑ2:@ ˘*
+
+
+        ˚$*Ø
+•provider"\
+*http://schemas.android.com/apk/res/androidauthoritiescom.messent.app.fileprovider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"˝(êÄÑ2:@ "W
+*http://schemas.android.com/apk/res/androidgrantUriPermissionstrue"˝(õÄÑ2:@"p
+*http://schemas.android.com/apk/res/androidname7com.reactnativecommunity.webview.RNCWebViewFileProvider(ÉÄÑ*
+            Å0*Ù
+Í	meta-data"\
+*http://schemas.android.com/apk/res/androidname#android.support.FILE_PROVIDER_PATHS(ÉÄÑ"
+*http://schemas.android.com/apk/res/androidresource@xml/file_provider_paths"Ç(•ÄÑ2#
+!ÅÄ–¯xml/file_provider_paths0Ç*	
+        Ñ>˝*
+
+
+        Ö*æ
+¥	meta-data"\
+*http://schemas.android.com/apk/res/androidname#app_data_collection_default_enabled(ÉÄÑ"I
+*http://schemas.android.com/apk/res/androidvaluetrue"á(§ÄÑ2:@á*
+
+
+        â#* #
+¿#service"S
+*http://schemas.android.com/apk/res/androiddirectBootAwaretrue"ã(ÖäÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ã(êÄÑ2:@ "q
+*http://schemas.android.com/apk/res/androidname8com.google.firebase.components.ComponentDiscoveryService(ÉÄÑ*
+            é&*ñ
+å	meta-data"ë
+*http://schemas.android.com/apk/res/androidnameXcom.google.firebase.components:io.invertase.firebase.app.ReactNativeFirebaseAppRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑè*
+            ëT*ã
+Å	meta-data"Ü
+*http://schemas.android.com/apk/res/androidnameMcom.google.firebase.components:com.google.firebase.auth.FirebaseAuthRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑí*
+            îT*ò
+é	meta-data"ì
+*http://schemas.android.com/apk/res/androidnameZcom.google.firebase.components:com.google.firebase.firestore.FirebaseFirestoreKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑï*
+            óT*ç
+É	meta-data"à
+*http://schemas.android.com/apk/res/androidnameOcom.google.firebase.components:com.google.firebase.firestore.FirestoreRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑò*
+            öT*î
+ä	meta-data"è
+*http://schemas.android.com/apk/res/androidnameVcom.google.firebase.components:com.google.firebase.storage.FirebaseStorageKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑõ*
+            ùT*â
+ˇ	meta-data"Ñ
+*http://schemas.android.com/apk/res/androidnameKcom.google.firebase.components:com.google.firebase.storage.StorageRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑû*
+            †T*ò
+é	meta-data"ì
+*http://schemas.android.com/apk/res/androidnameZcom.google.firebase.components:com.google.firebase.messaging.FirebaseMessagingKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ°*
+            £T*ï
+ã	meta-data"ê
+*http://schemas.android.com/apk/res/androidnameWcom.google.firebase.components:com.google.firebase.messaging.FirebaseMessagingRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ§*
+            ¶T*†
+ñ	meta-data"õ
+*http://schemas.android.com/apk/res/androidnamebcom.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑß*
+            ©T*ù
+ì	meta-data"ò
+*http://schemas.android.com/apk/res/androidname_com.google.firebase.components:com.google.firebase.installations.FirebaseInstallationsRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ™*
+            ¨T*ã
+Å	meta-data"Ü
+*http://schemas.android.com/apk/res/androidnameMcom.google.firebase.components:com.google.firebase.FirebaseCommonKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ≠*
+            ØT*ñ
+å	meta-data"ë
+*http://schemas.android.com/apk/res/androidnameXcom.google.firebase.components:com.google.firebase.appcheck.FirebaseAppCheckKtxRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ∞*
+            ≤T*ì
+â	meta-data"é
+*http://schemas.android.com/apk/res/androidnameUcom.google.firebase.components:com.google.firebase.appcheck.FirebaseAppCheckRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ≥*
+            µT*ë
+á	meta-data"å
+*http://schemas.android.com/apk/res/androidnameScom.google.firebase.components:com.google.firebase.datatransport.TransportRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ∂*	
+        ∏Tã*
+
+
+        π*õ
+ëprovider"r
+*http://schemas.android.com/apk/res/androidauthorities2com.messent.app.reactnativefirebaseappinitprovider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ª(êÄÑ2:@ "K
+*http://schemas.android.com/apk/res/android	initOrder99"ª(öÄÑ2:0c"u
+*http://schemas.android.com/apk/res/androidname<io.invertase.firebase.app.ReactNativeFirebaseAppInitProvider(ÉÄÑª*
+
+
+        ø%*ì
+âactivity"|
+*http://schemas.android.com/apk/res/androidconfigChanges.keyboard|keyboardHidden|orientation|screenSize"¡(üÄÑ2:8∞	"M
+*http://schemas.android.com/apk/res/androidexportedfalse"¡(êÄÑ2:@ "V
+*http://schemas.android.com/apk/res/androidnamecom.razorpay.CheckoutActivity(ÉÄÑ"t
+*http://schemas.android.com/apk/res/androidtheme@style/CheckoutTheme"¡(ÄÄÑ2
+ßÇ»¯style/CheckoutTheme0*
+            ≈2*µ
+´intent-filter*
+                ∆*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.MAIN(ÉÄÑ«*
+            «D∆*	
+        »¡*
+
+
+        …*¯
+Ó	meta-data"l
+*http://schemas.android.com/apk/res/androidname3org.unimodules.core.AppLoader#react-native-headless(ÉÄÑ"s
+*http://schemas.android.com/apk/res/androidvalue9expo.modules.adapters.react.apploader.RNHeadlessAppLoader(§ÄÑÀ*	
+        ÕX*∏
+Æ	meta-data"V
+*http://schemas.android.com/apk/res/androidnamecom.facebook.soloader.enabled(ÉÄÑ"I
+*http://schemas.android.com/apk/res/androidvaluetrue"Œ(§ÄÑ2:@Œ*	
+        –#*∫
+∞	meta-data"]
+*http://schemas.android.com/apk/res/androidname$com.google.mlkit.vision.DEPENDENCIES(ÉÄÑ"D
+*http://schemas.android.com/apk/res/androidvalue
+barcode_ui(§ÄÑ—*
+
+
+        ”)*ø
+µprovider"f
+*http://schemas.android.com/apk/res/androidauthorities&com.messent.app.FileSystemFileProvider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"’(êÄÑ2:@ "W
+*http://schemas.android.com/apk/res/androidgrantUriPermissionstrue"’(õÄÑ2:@"g
+*http://schemas.android.com/apk/res/androidname.expo.modules.filesystem.FileSystemFileProvider(ÉÄÑ*
+            Ÿ0*É
+˘	meta-data"\
+*http://schemas.android.com/apk/res/androidname#android.support.FILE_PROVIDER_PATHS(ÉÄÑ"ç
+*http://schemas.android.com/apk/res/androidresource@xml/file_system_provider_paths"⁄(•ÄÑ2*
+(ÇÄ–¯xml/file_system_provider_paths0⁄*	
+        ‹E’*
+
+
+        ›*ﬂ
+’service"L
+*http://schemas.android.com/apk/res/androidenabledfalse"ﬂ(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"ﬂ(êÄÑ2:@ "k
+*http://schemas.android.com/apk/res/androidname2com.google.android.gms.metadata.ModuleDependencies(ÉÄÑ*
+            ‚&*Œ
+ƒintent-filter*
+                „*
+vaction"l
+*http://schemas.android.com/apk/res/androidname3com.google.android.gms.metadata.MODULE_DEPENDENCIES(ÉÄÑ‰*
+            ‰]„*
+
+            Â*©
+ü	meta-data"X
+*http://schemas.android.com/apk/res/androidnamephotopicker_activity:0:required(ÉÄÑ"8
+*http://schemas.android.com/apk/res/androidvalue(§ÄÑÁ*	
+        È#ﬂ*
+
+
+        Í*—
+«activity"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ï(êÄÑ2:@ "g
+*http://schemas.android.com/apk/res/androidname.expo.modules.imagepicker.ExpoCropImageActivity(ÉÄÑ"Ç
+*http://schemas.android.com/apk/res/androidtheme@style/Base.Theme.AppCompat"Ï(ÄÄÑ2&
+$ŒÄ»¯style/Base.Theme.AppCompat0Ï*
+ Ô:*	
+        Ôç*—
+«provider"g
+*http://schemas.android.com/apk/res/androidauthorities'com.messent.app.ImagePickerFileProvider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"(êÄÑ2:@ "W
+*http://schemas.android.com/apk/res/androidgrantUriPermissionstrue"(õÄÑ2:@"v
+*http://schemas.android.com/apk/res/androidname=expo.modules.imagepicker.fileprovider.ImagePickerFileProvider(ÉÄÑ*
+            Ù0*Ö
+˚	meta-data"\
+*http://schemas.android.com/apk/res/androidname#android.support.FILE_PROVIDER_PATHS(ÉÄÑ"è
+*http://schemas.android.com/apk/res/androidresource @xml/image_picker_provider_paths"ı(•ÄÑ2+
+)ÑÄ–¯xml/image_picker_provider_paths0ı*	
+        ˜F*
+
+
+        ¯*Æ
+§service"M
+*http://schemas.android.com/apk/res/androidexportedfalse"˙(êÄÑ2:@ "]
+*http://schemas.android.com/apk/res/androidforegroundServiceTypelocation"˙(ôãÑ2:8"k
+*http://schemas.android.com/apk/res/androidname2expo.modules.location.services.LocationTaskService(ÉÄÑ˙*	
+        ˝7*û
+îservice"M
+*http://schemas.android.com/apk/res/androidexportedfalse"˛(êÄÑ2:@ "x
+*http://schemas.android.com/apk/res/androidname?expo.modules.notifications.service.ExpoFirebaseMessagingService(ÉÄÑ*
+            Ä&*ì
+âintent-filter"S
+*http://schemas.android.com/apk/res/androidpriority-1"Å(úÄÑ2:0ˇˇˇˇˇˇˇˇˇ*
+                Å2*o
+faction"\
+*http://schemas.android.com/apk/res/androidname#com.google.firebase.MESSAGING_EVENT(ÉÄÑÇ*
+            ÇMÅ*	
+        É˛*
+
+
+        Ñ*∑
+
+≠
+receiver"K
+*http://schemas.android.com/apk/res/androidenabledtrue"Ü(éÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ü(êÄÑ2:@ "p
+*http://schemas.android.com/apk/res/androidname7expo.modules.notifications.service.NotificationsService(ÉÄÑ*
+            â&*Ê
+‹intent-filter"S
+*http://schemas.android.com/apk/res/androidpriority-1"ä(úÄÑ2:0ˇˇˇˇˇˇˇˇˇ*
+                ä2*y
+paction"f
+*http://schemas.android.com/apk/res/androidname-expo.modules.notifications.NOTIFICATION_EVENT(ÉÄÑã*
+                ãW*p
+gaction"]
+*http://schemas.android.com/apk/res/androidname$android.intent.action.BOOT_COMPLETED(ÉÄÑå*
+                åN*h
+_action"U
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.REBOOT(ÉÄÑç*
+                çF*s
+jaction"`
+*http://schemas.android.com/apk/res/androidname'android.intent.action.QUICKBOOT_POWERON(ÉÄÑé*
+                éQ*s
+jaction"`
+*http://schemas.android.com/apk/res/androidname'com.htc.intent.action.QUICKBOOT_POWERON(ÉÄÑè*
+                èQ*u
+laction"b
+*http://schemas.android.com/apk/res/androidname)android.intent.action.MY_PACKAGE_REPLACED(ÉÄÑê*
+            êSä*	
+        ëÜ*
+
+
+        í*æ
+¥activity"V
+*http://schemas.android.com/apk/res/androidexcludeFromRecentstrue"î(óÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"î(êÄÑ2:@ "R
+*http://schemas.android.com/apk/res/android
+launchModestandard"î(ùÄÑ2:0 "y
+*http://schemas.android.com/apk/res/androidname@expo.modules.notifications.service.NotificationForwarderActivity(ÉÄÑ"M
+*http://schemas.android.com/apk/res/android	noHistorytrue"î(≠ÑÑ2:@"?
+*http://schemas.android.com/apk/res/androidtaskAffinity(íÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"î(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0î*
+
+
+        õJ*Æ
+§provider"c
+*http://schemas.android.com/apk/res/androidauthorities#com.messent.app.SharingFileProvider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ù(êÄÑ2:@ "W
+*http://schemas.android.com/apk/res/androidgrantUriPermissionstrue"ù(õÄÑ2:@"a
+*http://schemas.android.com/apk/res/androidname(expo.modules.sharing.SharingFileProvider(ÉÄÑ*
+            °0*˚
+Ò	meta-data"\
+*http://schemas.android.com/apk/res/androidname#android.support.FILE_PROVIDER_PATHS(ÉÄÑ"Ö
+*http://schemas.android.com/apk/res/androidresource@xml/sharing_provider_paths"¢(•ÄÑ2&
+$àÄ–¯xml/sharing_provider_paths0¢*	
+        §Aù*	
+        •*Û
+Èprovider"`
+*http://schemas.android.com/apk/res/androidauthorities com.messent.app.androidx-startup(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"¶(êÄÑ2:@ "`
+*http://schemas.android.com/apk/res/androidname'androidx.startup.InitializationProvider(ÉÄÑ*
+            ©&*º
+≤	meta-data"Y
+*http://schemas.android.com/apk/res/androidname com.razorpay.RazorpayInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑ™*
+            ¨3*∏
+Æ	meta-data"U
+*http://schemas.android.com/apk/res/androidnamecom.razorpay.CoreInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑ≠*
+            Ø3*¿
+∂	meta-data"]
+*http://schemas.android.com/apk/res/androidname$androidx.work.WorkManagerInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑ∞*
+            ≤3*«
+Ω	meta-data"d
+*http://schemas.android.com/apk/res/androidname+androidx.emoji2.text.EmojiCompatInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑ≥*
+            µ3* 
+¿	meta-data"g
+*http://schemas.android.com/apk/res/androidname.androidx.lifecycle.ProcessLifecycleInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑ∂*
+            ∏3*—
+«	meta-data"n
+*http://schemas.android.com/apk/res/androidname5androidx.profileinstaller.ProfileInstallerInitializer(ÉÄÑ"J
+*http://schemas.android.com/apk/res/androidvalueandroidx.startup(§ÄÑπ*	
+        ª3¶*
+
+
+        º*›
+”activity"M
+*http://schemas.android.com/apk/res/androidexportedfalse"æ(êÄÑ2:@ "T
+*http://schemas.android.com/apk/res/androidnamecom.razorpay.MagicXActivity(ÉÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"æ(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0æ*	
+        ¡J*õ
+
+ë
+activity"V
+*http://schemas.android.com/apk/res/androidexcludeFromRecentstrue"¬(óÄÑ2:@"L
+*http://schemas.android.com/apk/res/androidexportedtrue"¬(êÄÑ2:@"T
+*http://schemas.android.com/apk/res/android
+launchMode
+singleTask"¬(ùÄÑ2:0"m
+*http://schemas.android.com/apk/res/androidname4com.google.firebase.auth.internal.GenericIdpActivity(ÉÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"¬(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0*
+            «I*…
+øintent-filter*
+                »*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑ…*
+
+                …D*m
+dcategory"X
+*http://schemas.android.com/apk/res/androidnameandroid.intent.category.DEFAULT(ÉÄÑÀ*
+                ÀK*o
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑÃ*
+
+                ÃM*€
+—data"F
+*http://schemas.android.com/apk/res/androidhostfirebase.auth(®ÄÑ":
+*http://schemas.android.com/apk/res/androidpath/(™ÄÑ"E
+*http://schemas.android.com/apk/res/androidscheme
+genericidp(ßÄÑŒ*
+            —2»*	
+        “¬*	
+        ”*ô
+
+è
+activity"V
+*http://schemas.android.com/apk/res/androidexcludeFromRecentstrue"‘(óÄÑ2:@"L
+*http://schemas.android.com/apk/res/androidexportedtrue"‘(êÄÑ2:@"T
+*http://schemas.android.com/apk/res/android
+launchMode
+singleTask"‘(ùÄÑ2:0"l
+*http://schemas.android.com/apk/res/androidname3com.google.firebase.auth.internal.RecaptchaActivity(ÉÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"‘(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0*
+            ŸI*»
+æintent-filter*
+                ⁄*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑ€*
+
+                €D*m
+dcategory"X
+*http://schemas.android.com/apk/res/androidnameandroid.intent.category.DEFAULT(ÉÄÑ›*
+                ›K*o
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑﬁ*
+
+                ﬁM*⁄
+–data"F
+*http://schemas.android.com/apk/res/androidhostfirebase.auth(®ÄÑ":
+*http://schemas.android.com/apk/res/androidpath/(™ÄÑ"D
+*http://schemas.android.com/apk/res/androidscheme	recaptcha(ßÄÑ‡*
+            „1⁄*	
+        ‰‘*
+
+
+        Â*◊
+Õservice"K
+*http://schemas.android.com/apk/res/androidenabledtrue"Á(éÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Á(êÄÑ2:@ "{
+*http://schemas.android.com/apk/res/androidnameBandroidx.credentials.playservices.CredentialProviderMetadataHolder(ÉÄÑ*
+            Í&*¸
+Ú	meta-data"e
+*http://schemas.android.com/apk/res/androidname,androidx.credentials.CREDENTIAL_PROVIDER_KEY(ÉÄÑ"~
+*http://schemas.android.com/apk/res/androidvalueDandroidx.credentials.playservices.CredentialProviderPlayServicesImpl(§ÄÑÎ*	
+        ÌgÁ*
+
+
+        Ó*˝
+Ûactivity"Ä
+*http://schemas.android.com/apk/res/androidconfigChanges2orientation|screenSize|screenLayout|keyboardHidden"(üÄÑ2:8†"K
+*http://schemas.android.com/apk/res/androidenabledtrue"(éÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"(êÄÑ2:@ "U
+*http://schemas.android.com/apk/res/androidfitsSystemWindowstrue"(›ÅÑ2:@"i
+*http://schemas.android.com/apk/res/androidname0androidx.credentials.playservices.HiddenActivity(ÉÄÑ"r
+*http://schemas.android.com/apk/res/androidtheme@style/Theme.Hidden"(ÄÄÑ2
+¿Ñ»¯style/Theme.Hidden0*	
+        ˆ1*	
+        ˜*€
+—activity"V
+*http://schemas.android.com/apk/res/androidexcludeFromRecentstrue"¯(óÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"¯(êÄÑ2:@ "z
+*http://schemas.android.com/apk/res/androidnameAcom.google.android.gms.auth.api.signin.internal.SignInHubActivity(ÉÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"¯(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0¯*	
+        ¸J*	
+        Ä*æ
+¥service"L
+*http://schemas.android.com/apk/res/androidexportedtrue"Å(êÄÑ2:@"v
+*http://schemas.android.com/apk/res/androidname=com.google.android.gms.auth.api.signin.RevocationBoundService(ÉÄÑ"à
+*http://schemas.android.com/apk/res/android
+permissionIcom.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION(ÜÄÑ"X
+*http://schemas.android.com/apk/res/androidvisibleToInstantAppstrue"Å(±äÑ2:@Å*
+ Ö2*	
+        ÖÜ*˜
+Ìactivity"£
+*http://schemas.android.com/apk/res/androidconfigChangesUkeyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"Ü(üÄÑ2:8∞"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ü(êÄÑ2:@ "^
+*http://schemas.android.com/apk/res/androidname%com.google.android.gms.ads.AdActivity(ÉÄÑ"ã
+*http://schemas.android.com/apk/res/androidtheme @android:style/Theme.Translucent"Ü(ÄÄÑ2*
+(èÄåandroid:style/Theme.Translucent0Ü*
+
+
+        ä?*É
+˘provider"e
+*http://schemas.android.com/apk/res/androidauthorities%com.messent.app.mobileadsinitprovider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"å(êÄÑ2:@ "L
+*http://schemas.android.com/apk/res/android	initOrder100"å(öÄÑ2:0d"i
+*http://schemas.android.com/apk/res/androidname0com.google.android.gms.ads.MobileAdsInitProvider(ÉÄÑå*
+
+
+        ê&*é
+Ñservice"K
+*http://schemas.android.com/apk/res/androidenabledtrue"í(éÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"í(êÄÑ2:@ "]
+*http://schemas.android.com/apk/res/androidname$com.google.android.gms.ads.AdService(ÉÄÑí*
+
+
+        ï'*˙
+activity"£
+*http://schemas.android.com/apk/res/androidconfigChangesUkeyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"ó(üÄÑ2:8∞"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ó(êÄÑ2:@ "o
+*http://schemas.android.com/apk/res/androidname6com.google.android.gms.ads.OutOfContextTestingActivity(ÉÄÑó*	
+        ö'*Á
+›activity"V
+*http://schemas.android.com/apk/res/androidexcludeFromRecentstrue"õ(óÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"õ(êÄÑ2:@ "T
+*http://schemas.android.com/apk/res/android
+launchMode
+singleTask"õ(ùÄÑ2:0"o
+*http://schemas.android.com/apk/res/androidname6com.google.android.gms.ads.NotificationHandlerActivity(ÉÄÑ"?
+*http://schemas.android.com/apk/res/androidtaskAffinity(íÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"õ(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0õ*
+
+
+        °J*¸
+Úproperty"^
+*http://schemas.android.com/apk/res/androidname%android.adservices.AD_SERVICES_CONFIG(ÉÄÑ"Ö
+*http://schemas.android.com/apk/res/androidresource@xml/gma_ad_services_config"£(•ÄÑ2&
+$ÉÄ–¯xml/gma_ad_services_config0£*
+
+
+        •=*ö
+êreceiver"L
+*http://schemas.android.com/apk/res/androidexportedtrue"ß(êÄÑ2:@"k
+*http://schemas.android.com/apk/res/androidname2com.google.firebase.iid.FirebaseInstanceIdReceiver(ÉÄÑ"f
+*http://schemas.android.com/apk/res/android
+permission'com.google.android.c2dm.permission.SEND(ÜÄÑ*
+            ™J*¡
+∑intent-filter*
+                ´*r
+iaction"_
+*http://schemas.android.com/apk/res/androidname&com.google.android.c2dm.intent.RECEIVE(ÉÄÑ¨*
+            ¨P´*
+
+            ≠*◊
+Õ	meta-data"u
+*http://schemas.android.com/apk/res/androidname<com.google.android.gms.cloudmessaging.FINISHED_AFTER_HANDLED(ÉÄÑ"I
+*http://schemas.android.com/apk/res/androidvaluetrue"Ø(§ÄÑ2:@Ø*	
+        ±'ß*	
+        ≤*	
+        ∂*Ï
+‚service"S
+*http://schemas.android.com/apk/res/androiddirectBootAwaretrue"∑(ÖäÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"∑(êÄÑ2:@ "o
+*http://schemas.android.com/apk/res/androidname6com.google.firebase.messaging.FirebaseMessagingService(ÉÄÑ*
+            ∫&*ï
+ãintent-filter"U
+*http://schemas.android.com/apk/res/androidpriority-500"ª(úÄÑ2:0å¸ˇˇˇˇˇˇˇ*
+                ª4*o
+faction"\
+*http://schemas.android.com/apk/res/androidname#com.google.firebase.MESSAGING_EVENT(ÉÄÑº*
+            ºMª*	
+        Ω∑*
+
+
+        æ*ÿ
+Œprovider"d
+*http://schemas.android.com/apk/res/androidauthorities$com.messent.app.firebaseinitprovider(òÄÑ"S
+*http://schemas.android.com/apk/res/androiddirectBootAwaretrue"¿(ÖäÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"¿(êÄÑ2:@ "L
+*http://schemas.android.com/apk/res/android	initOrder100"¿(öÄÑ2:0d"j
+*http://schemas.android.com/apk/res/androidname1com.google.firebase.provider.FirebaseInitProvider(ÉÄÑ¿*	
+        ≈&*	
+         *›
+”activity"M
+*http://schemas.android.com/apk/res/androidexportedfalse"À(êÄÑ2:@ "à
+*http://schemas.android.com/apk/res/androidnameOcom.google.mlkit.vision.codescanner.internal.GmsBarcodeScanningDelegateActivity(ÉÄÑ"Y
+*http://schemas.android.com/apk/res/androidscreenOrientationportrait"À(ûÄÑ2:0*	
+        Œ2À*
+
+
+        œ*¡
+∑uses-library"X
+*http://schemas.android.com/apk/res/androidnameandroidx.camera.extensions.impl(ÉÄÑ"M
+*http://schemas.android.com/apk/res/androidrequiredfalse"—(éÖÑ2:@ —*
+
+
+        ”'*“
+»service"L
+*http://schemas.android.com/apk/res/androidenabledfalse"’(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"’(êÄÑ2:@ "h
+*http://schemas.android.com/apk/res/androidname/androidx.camera.core.impl.MetadataHolderService(ÉÄÑ*
+            ÿ&*â
+ˇ	meta-data"Ä
+*http://schemas.android.com/apk/res/androidnameGandroidx.camera.core.impl.MetadataHolderService.DEFAULT_CONFIG_PROVIDER(ÉÄÑ"o
+*http://schemas.android.com/apk/res/androidvalue5androidx.camera.camera2.Camera2Config$DefaultProvider(§ÄÑŸ*	
+        €X’*
+
+
+        ‹*°
+óprovider"d
+*http://schemas.android.com/apk/res/androidauthorities$com.messent.app.cropper.fileprovider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ﬁ(êÄÑ2:@ "W
+*http://schemas.android.com/apk/res/androidgrantUriPermissionstrue"ﬁ(õÄÑ2:@"\
+*http://schemas.android.com/apk/res/androidname#com.canhub.cropper.CropFileProvider(ÉÄÑ*
+            ‚0*Ú
+Ë	meta-data"\
+*http://schemas.android.com/apk/res/androidname#android.support.FILE_PROVIDER_PATHS(ÉÄÑ"}
+*http://schemas.android.com/apk/res/androidresource@xml/library_file_paths"„(•ÄÑ2"
+ ÜÄ–¯xml/library_file_paths0„*	
+        Â=ﬁ*
+
+
+        Ê*¡
+∑activity"L
+*http://schemas.android.com/apk/res/androidexportedtrue"Ë(êÄÑ2:@"]
+*http://schemas.android.com/apk/res/androidname$com.canhub.cropper.CropImageActivity(ÉÄÑË*
+
+
+        Í&*∏
+Æuses-library"O
+*http://schemas.android.com/apk/res/androidnameandroid.ext.adservices(ÉÄÑ"M
+*http://schemas.android.com/apk/res/androidrequiredfalse"Ï(éÖÑ2:@ Ï*
+
+
+        Ó'*‹	
+“	service"S
+*http://schemas.android.com/apk/res/androiddirectBootAwaretrue"(ÖäÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"(êÄÑ2:@ "x
+*http://schemas.android.com/apk/res/androidname?com.google.mlkit.common.internal.MlKitComponentDiscoveryService(ÉÄÑ*
+            Û&*ñ
+å	meta-data"ë
+*http://schemas.android.com/apk/res/androidnameXcom.google.firebase.components:com.google.mlkit.vision.barcode.internal.BarcodeRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑÙ*
+            ˆT*ö
+ê	meta-data"ï
+*http://schemas.android.com/apk/res/androidname\com.google.firebase.components:com.google.mlkit.vision.common.internal.VisionCommonRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ˜*
+            ˘T*ñ
+å	meta-data"ë
+*http://schemas.android.com/apk/res/androidnameXcom.google.firebase.components:com.google.mlkit.common.internal.CommonComponentRegistrar(ÉÄÑ"k
+*http://schemas.android.com/apk/res/androidvalue1com.google.firebase.components.ComponentRegistrar(§ÄÑ˙*	
+        ¸T*
+
+
+        ˝*Ä
+ˆprovider"a
+*http://schemas.android.com/apk/res/androidauthorities!com.messent.app.mlkitinitprovider(òÄÑ"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ˇ(êÄÑ2:@ "K
+*http://schemas.android.com/apk/res/android	initOrder99"ˇ(öÄÑ2:0c"k
+*http://schemas.android.com/apk/res/androidname2com.google.mlkit.common.internal.MlKitInitProvider(ÉÄÑˇ*
+
+
+        É%*“
+»service"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"Ö(ÖäÑ2:@ "†
+*http://schemas.android.com/apk/res/androidenabled)@bool/enable_system_alarm_service_default"Ö(éÄÑ24
+2ÇÄê¯(bool/enable_system_alarm_service_default0"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ö(êÄÑ2:@ "u
+*http://schemas.android.com/apk/res/androidname<androidx.work.impl.background.systemalarm.SystemAlarmService(ÉÄÑÖ*	
+        â'*≠
+£service"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"ä(ÖäÑ2:@ "ú
+*http://schemas.android.com/apk/res/androidenabled'@bool/enable_system_job_service_default"ä(éÄÑ22
+0ÑÄê¯&bool/enable_system_job_service_default0"L
+*http://schemas.android.com/apk/res/androidexportedtrue"ä(êÄÑ2:@"q
+*http://schemas.android.com/apk/res/androidname8androidx.work.impl.background.systemjob.SystemJobService(ÉÄÑ"b
+*http://schemas.android.com/apk/res/android
+permission#android.permission.BIND_JOB_SERVICE(ÜÄÑä*	
+        èG*’
+Àservice"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"ê(ÖäÑ2:@ "™
+*http://schemas.android.com/apk/res/androidenabled.@bool/enable_system_foreground_service_default"ê(éÄÑ29
+7ÉÄê¯-bool/enable_system_foreground_service_default0"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ê(êÄÑ2:@ "n
+*http://schemas.android.com/apk/res/androidname5androidx.work.impl.foreground.SystemForegroundService(ÉÄÑê*
+
+
+        î'*˝
+Ûreceiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"ñ(ÖäÑ2:@ "K
+*http://schemas.android.com/apk/res/androidenabledtrue"ñ(éÄÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"ñ(êÄÑ2:@ "u
+*http://schemas.android.com/apk/res/androidname<androidx.work.impl.utils.ForceStopRunnable$BroadcastReceiver(ÉÄÑñ*	
+        ö'*†
+ñreceiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"õ(ÖäÑ2:@ "L
+*http://schemas.android.com/apk/res/androidenabledfalse"õ(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"õ(êÄÑ2:@ "á
+*http://schemas.android.com/apk/res/androidnameNandroidx.work.impl.background.systemalarm.ConstraintProxy$BatteryChargingProxy(ÉÄÑ*
+            ü&*‡
+÷intent-filter*
+                †*x
+oaction"e
+*http://schemas.android.com/apk/res/androidname,android.intent.action.ACTION_POWER_CONNECTED(ÉÄÑ°*
+                °V*{
+raction"h
+*http://schemas.android.com/apk/res/androidname/android.intent.action.ACTION_POWER_DISCONNECTED(ÉÄÑ¢*
+            ¢Y†*	
+        £õ*	
+        §*Ü
+¸receiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"•(ÖäÑ2:@ "L
+*http://schemas.android.com/apk/res/androidenabledfalse"•(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"•(êÄÑ2:@ "Ö
+*http://schemas.android.com/apk/res/androidnameLandroidx.work.impl.background.systemalarm.ConstraintProxy$BatteryNotLowProxy(ÉÄÑ*
+            ©&*»
+æintent-filter*
+                ™*n
+eaction"[
+*http://schemas.android.com/apk/res/androidname"android.intent.action.BATTERY_OKAY(ÉÄÑ´*
+                ´L*m
+daction"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.action.BATTERY_LOW(ÉÄÑ¨*
+            ¨K™*	
+        ≠•*	
+        Æ*í
+àreceiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"Ø(ÖäÑ2:@ "L
+*http://schemas.android.com/apk/res/androidenabledfalse"Ø(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ø(êÄÑ2:@ "Ö
+*http://schemas.android.com/apk/res/androidnameLandroidx.work.impl.background.systemalarm.ConstraintProxy$StorageNotLowProxy(ÉÄÑ*
+            ≥&*‘
+ intent-filter*
+                ¥*t
+kaction"a
+*http://schemas.android.com/apk/res/androidname(android.intent.action.DEVICE_STORAGE_LOW(ÉÄÑµ*
+                µR*s
+jaction"`
+*http://schemas.android.com/apk/res/androidname'android.intent.action.DEVICE_STORAGE_OK(ÉÄÑ∂*
+            ∂Q¥*	
+        ∑Ø*	
+        ∏*¸
+Úreceiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"π(ÖäÑ2:@ "L
+*http://schemas.android.com/apk/res/androidenabledfalse"π(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"π(êÄÑ2:@ "Ñ
+*http://schemas.android.com/apk/res/androidnameKandroidx.work.impl.background.systemalarm.ConstraintProxy$NetworkStateProxy(ÉÄÑ*
+            Ω&*ø
+µintent-filter*
+                æ*p
+gaction"]
+*http://schemas.android.com/apk/res/androidname$android.net.conn.CONNECTIVITY_CHANGE(ÉÄÑø*
+            øNæ*	
+        ¿π*	
+        ¡*Ñ
+˙receiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"¬(ÖäÑ2:@ "L
+*http://schemas.android.com/apk/res/androidenabledfalse"¬(éÄÑ2:@ "M
+*http://schemas.android.com/apk/res/androidexportedfalse"¬(êÄÑ2:@ "u
+*http://schemas.android.com/apk/res/androidname<androidx.work.impl.background.systemalarm.RescheduleReceiver(ÉÄÑ*
+            ∆&*◊
+Õintent-filter*
+                «*p
+gaction"]
+*http://schemas.android.com/apk/res/androidname$android.intent.action.BOOT_COMPLETED(ÉÄÑ»*
+                »N*j
+aaction"W
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.TIME_SET(ÉÄÑ…*
+                …H*r
+iaction"_
+*http://schemas.android.com/apk/res/androidname&android.intent.action.TIMEZONE_CHANGED(ÉÄÑ *
+             P«*	
+        À¬*	
+        Ã*·
+◊receiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"Õ(ÖäÑ2:@ "†
+*http://schemas.android.com/apk/res/androidenabled)@bool/enable_system_alarm_service_default"Õ(éÄÑ24
+2ÇÄê¯(bool/enable_system_alarm_service_default0"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Õ(êÄÑ2:@ "Ä
+*http://schemas.android.com/apk/res/androidnameGandroidx.work.impl.background.systemalarm.ConstraintProxyUpdateReceiver(ÉÄÑ*
+            —&*”
+…intent-filter*
+                “*É
+zaction"p
+*http://schemas.android.com/apk/res/androidname7androidx.work.impl.background.systemalarm.UpdateProxies(ÉÄÑ”*
+            ”a“*	
+        ‘Õ*	
+        ’*¡
+∑receiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"÷(ÖäÑ2:@ "K
+*http://schemas.android.com/apk/res/androidenabledtrue"÷(éÄÑ2:@"L
+*http://schemas.android.com/apk/res/androidexportedtrue"÷(êÄÑ2:@"k
+*http://schemas.android.com/apk/res/androidname2androidx.work.impl.diagnostics.DiagnosticsReceiver(ÉÄÑ"V
+*http://schemas.android.com/apk/res/android
+permissionandroid.permission.DUMP(ÜÄÑ*
+            €:*»
+æintent-filter*
+                ‹*y
+paction"f
+*http://schemas.android.com/apk/res/androidname-androidx.work.diagnostics.REQUEST_DIAGNOSTICS(ÉÄÑ›*
+            ›W‹*	
+        ﬁ÷*
+ ﬂ*	
+        ﬂB*∏
+Æuses-library"O
+*http://schemas.android.com/apk/res/androidnameorg.apache.http.legacy(ÉÄÑ"M
+*http://schemas.android.com/apk/res/androidrequiredfalse"‡(éÖÑ2:@ ‡*
+
+
+        ‚'*ı
+Îactivity"M
+*http://schemas.android.com/apk/res/androidexportedfalse"‰(êÄÑ2:@ "l
+*http://schemas.android.com/apk/res/androidname3com.google.android.gms.common.api.GoogleApiActivity(ÉÄÑ"°
+*http://schemas.android.com/apk/res/androidtheme+@android:style/Theme.Translucent.NoTitleBar"‰(ÄÄÑ25
+3êÄå*android:style/Theme.Translucent.NoTitleBar0‰*
+
+
+        ÁJ*á
+˝	meta-data"W
+*http://schemas.android.com/apk/res/androidnamecom.google.android.gms.version(ÉÄÑ"ñ
+*http://schemas.android.com/apk/res/androidvalue%@integer/google_play_services_version"È(§ÄÑ20
+.àÄ§¯$integer/google_play_services_version0>È*
+
+
+        ÎD*
+
+Ê
+receiver"T
+*http://schemas.android.com/apk/res/androiddirectBootAwarefalse"Ì(ÖäÑ2:@ "K
+*http://schemas.android.com/apk/res/androidenabledtrue"Ì(éÄÑ2:@"L
+*http://schemas.android.com/apk/res/androidexportedtrue"Ì(êÄÑ2:@"i
+*http://schemas.android.com/apk/res/androidname0androidx.profileinstaller.ProfileInstallReceiver(ÉÄÑ"V
+*http://schemas.android.com/apk/res/android
+permissionandroid.permission.DUMP(ÜÄÑ*
+            Ú:*À
+¡intent-filter*
+                Û*|
+saction"i
+*http://schemas.android.com/apk/res/androidname0androidx.profileinstaller.action.INSTALL_PROFILE(ÉÄÑÙ*
+            ÙZÛ*
+            ı*≈
+ªintent-filter*
+                ˆ*v
+maction"c
+*http://schemas.android.com/apk/res/androidname*androidx.profileinstaller.action.SKIP_FILE(ÉÄÑ˜*
+            ˜Tˆ*
+            ¯*»
+æintent-filter*
+                ˘*y
+paction"f
+*http://schemas.android.com/apk/res/androidname-androidx.profileinstaller.action.SAVE_PROFILE(ÉÄÑ˙*
+            ˙W˘*
+            ˚*–
+∆intent-filter*
+                ¸*Ä
+waction"m
+*http://schemas.android.com/apk/res/androidname4androidx.profileinstaller.action.BENCHMARK_OPERATION(ÉÄÑ˝*
+            ˝^¸*	
+        ˛Ì*
+
+
+        ˇ*†
+ñservice"S
+*http://schemas.android.com/apk/res/androiddirectBootAwaretrue"Å(ÖäÑ2:@"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Å(êÄÑ2:@ "g
+*http://schemas.android.com/apk/res/androidname.androidx.room.MultiInstanceInvalidationService(ÉÄÑÅ*	
+        Ñ'*Â
+€service"M
+*http://schemas.android.com/apk/res/androidexportedfalse"Ö(êÄÑ2:@ "Ñ
+*http://schemas.android.com/apk/res/androidnameKcom.google.android.datatransport.runtime.backends.TransportBackendDiscovery(ÉÄÑ*
+            á&*Õ
+√	meta-data"w
+*http://schemas.android.com/apk/res/androidname>backend:com.google.android.datatransport.cct.CctBackendFactory(ÉÄÑ"=
+*http://schemas.android.com/apk/res/androidvaluecct(§ÄÑà*	
+        ä&Ö*	
+        ã*Ô
+Âservice"M
+*http://schemas.android.com/apk/res/androidexportedfalse"å(êÄÑ2:@ "í
+*http://schemas.android.com/apk/res/androidnameYcom.google.android.datatransport.runtime.scheduling.jobscheduling.JobInfoSchedulerService(ÉÄÑ"b
+*http://schemas.android.com/apk/res/android
+permission#android.permission.BIND_JOB_SERVICE(ÜÄÑ*	
+        èFå*
+
+
+        ê*á
+˝receiver"M
+*http://schemas.android.com/apk/res/androidexportedfalse"í(êÄÑ2:@ "°
+*http://schemas.android.com/apk/res/androidnamehcom.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver(ÉÄÑí*
+
+
+        î'*Ï
+‚activity"L
+*http://schemas.android.com/apk/res/androidexportedtrue"ñ(êÄÑ2:@"V
+*http://schemas.android.com/apk/res/androidnamecom.razorpay.DeeplinkActivity(ÉÄÑ"t
+*http://schemas.android.com/apk/res/androidtheme@style/CheckoutTheme"ñ(ÄÄÑ2
+ßÇ»¯style/CheckoutTheme0*
+            ô2*ç
+Éintent-filter*
+                ö*f
+]action"S
+*http://schemas.android.com/apk/res/androidnameandroid.intent.action.VIEW(ÉÄÑõ*
+
+                õD*m
+dcategory"X
+*http://schemas.android.com/apk/res/androidnameandroid.intent.category.DEFAULT(ÉÄÑù*
+                ùK*o
+fcategory"Z
+*http://schemas.android.com/apk/res/androidname!android.intent.category.BROWSABLE(ÉÄÑû*
+
+                ûM*ü
+ïdata"H
+*http://schemas.android.com/apk/res/androidhostcom.messent.app(®ÄÑ"C
+*http://schemas.android.com/apk/res/androidschemerazorpay(ßÄÑ†*
+            ¢0ö*	
+        £ñ*
+
+
+        §*∆
+ºreceiver"M
+*http://schemas.android.com/apk/res/androidexportedfalse"¶(êÄÑ2:@ "a
+*http://schemas.android.com/apk/res/androidname(com.razorpay.UpiChooserSelectionReceiver(ÉÄÑ¶*
+ ®'*	
+        ®t*ƒ
+∫activity"M
+*http://schemas.android.com/apk/res/androidexportedfalse"©(êÄÑ2:@ "z
+*http://schemas.android.com/apk/res/androidnameAcom.google.android.play.core.common.PlayCoreDialogWrapperActivity(ÉÄÑ"R
+*http://schemas.android.com/apk/res/androidstateNotNeededtrue"©(ñÄÑ2:@"é
+*http://schemas.android.com/apk/res/androidtheme!@style/Theme.PlayCore.Transparent"©(ÄÄÑ2,
+*èÖ»¯ style/Theme.PlayCore.Transparent0©*
+    ≠@∏*
+
+Æ

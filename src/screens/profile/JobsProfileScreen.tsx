@@ -667,7 +667,13 @@ export default function JobsProfileScreen({ navigation }: any) {
 
         {/* Top App Bar */}
         <View style={styles.appBar}>
-          <Text style={styles.logoText}>Messent Jobs</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Image
+              source={require('../../../assets/Meesent App logo .png')}
+              style={{ width: 32, height: 32, borderRadius: 8, resizeMode: 'contain' }}
+            />
+            <Text style={styles.logoText}>Meesent Jobs</Text>
+          </View>
           <View style={styles.appBarIcons}>
             <TouchableOpacity style={styles.iconContainer}>
               <Ionicons name="notifications-outline" size={26} color="#333" />

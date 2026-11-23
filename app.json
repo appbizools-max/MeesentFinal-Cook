@@ -3,14 +3,18 @@
     "name": "Meesent",
     "scheme": "meesent",
     "slug": "meesent-app",
-    "version": "1.1.8",
+    "version": "1.3.0",
     "orientation": "portrait",
-    "icon": "./assets/App Icon All.png",
+    "icon": "./assets/Meesent App logo .png",
     "userInterfaceStyle": "light",
     "splash": {
       "image": "./assets/Meesent App logo .png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
+    },
+    "notification": {
+      "icon": "./assets/Meesent App logo .png",
+      "color": "#0035a0"
     },
     "assetBundlePatterns": [
       "**/*"
@@ -18,7 +22,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.messent.app",
-      "buildNumber": "1.1.8",
+      "buildNumber": "1.3.0",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "Allow Meesent to access your photos to upload profile pictures and service images.",
         "NSCameraUsageDescription": "Allow Meesent to use your camera to take photos for your profile and services.",
@@ -27,11 +31,11 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/App Icon All.png",
+        "foregroundImage": "./assets/Meesent App logo .png",
         "backgroundColor": "#ffffff"
       },
       "package": "com.messent.app",
-      "versionCode": 19,
+      "versionCode": 30,
       "permissions": [
         "CAMERA",
         "ACCESS_FINE_LOCATION",
@@ -46,8 +50,8 @@
       [
         "react-native-google-mobile-ads",
         {
-          "androidAppId": "ca-app-pub-6882525720998233~4642776918",
-          "iosAppId": "ca-app-pub-6882525720998233~4642776918"
+          "androidAppId": "ca-app-pub-6882525720998233~4257413896",
+          "iosAppId": "ca-app-pub-6882525720998233~4257413896"
         }
       ]
     ],
@@ -59,7 +63,7 @@
     "owner": "preetham.avala"
   },
   "react-native-google-mobile-ads": {
-    "android_app_id": "ca-app-pub-6882525720998233~4642776918",
-    "ios_app_id": "ca-app-pub-6882525720998233~4642776918"
+    "android_app_id": "ca-app-pub-6882525720998233~4257413896",
+    "ios_app_id": "ca-app-pub-6882525720998233~4257413896"
   }
 }
