@@ -4,7 +4,8 @@ import { db } from '../services/firebase';
 import { collection, getDocs, setDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
 import {
   LayoutGrid, Tag, Package, Briefcase, Plus, Trash2,
-  Edit2, Check, X, ChevronDown, ChevronUp, Loader2, Search, PlusCircle, Save, RotateCcw
+  Edit2, Check, X, ChevronDown, ChevronUp, Loader2, Search, PlusCircle, Save, RotateCcw,
+  Folder, FolderOpen
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -45,10 +46,50 @@ const BASE = {
     { id: "s14", name: "Training Institutes", subs: ["Basic Computing","Computer Hardware","Networking","Database Training","Engineering Design","Mobile Development","Multimedia & Design","Software Development","Spoken English"] },
   ],
   industrial: [
-    { id: "i1", name: "Industrial Plants & Machinery", subs: ["Heavy Machinery & Equipment","Food Processing Machines","Construction Machinery","Woodworking Machinery"] },
-    { id: "i2", name: "Consumer Electronics & Appliances", subs: ["Kitchen Appliances","Washing Machines & Dryers","Air Conditioners & Coolers","Television & Audio Systems"] },
-    { id: "i3", name: "Industrial & Engineering Spares", subs: ["Industrial Valves & Fittings","Pumps & Pumping Systems","Fasteners","Bearings & Power Transmission"] },
-    { id: "i4", name: "Building Construction Material", subs: ["Bricks, Cement & Sand","Steel & Iron Bars","Tiles, Marble & Granite","Sanitary Ware & Fittings"] },
+    {
+      id: "i1",
+      name: "Industrial Plants & Machinery",
+      subs: ["Heavy Machinery & Equipment", "Food Processing Machines", "Construction Machinery", "Woodworking Machinery"],
+      subItems: {
+        "Heavy Machinery & Equipment": ["CNC Machines", "Lathe Machines", "Hydraulic Presses", "Earthmoving Equipment", "Industrial Compressors"],
+        "Food Processing Machines": ["Bakery Equipment", "Dairy Processing Machinery", "Grain Milling Equipment", "Beverage Processing Plants"],
+        "Construction Machinery": ["Concrete Mixers", "Road Rollers", "Excavator Attachments", "Tower Cranes"],
+        "Woodworking Machinery": ["Wood Lathes", "Sawmills & Cutters", "Edge Banders", "CNC Wood Routers"]
+      }
+    },
+    {
+      id: "i2",
+      name: "Consumer Electronics & Appliances",
+      subs: ["Kitchen Appliances", "Washing Machines & Dryers", "Air Conditioners & Coolers", "Television & Audio Systems"],
+      subItems: {
+        "Kitchen Appliances": ["Microwaves & Ovens", "Mixer Grinders", "Induction Cooktops", "Refrigerators"],
+        "Washing Machines & Dryers": ["Front Load", "Top Load", "Washer Dryers", "Semi-Automatic"],
+        "Air Conditioners & Coolers": ["Split AC", "Window AC", "Inverter AC", "Desert Coolers"],
+        "Television & Audio Systems": ["Smart LED TVs", "Home Theatres", "Soundbars", "Bluetooth Speakers"]
+      }
+    },
+    {
+      id: "i3",
+      name: "Industrial & Engineering Spares",
+      subs: ["Industrial Valves & Fittings", "Pumps & Pumping Systems", "Fasteners", "Bearings & Power Transmission"],
+      subItems: {
+        "Industrial Valves & Fittings": ["Ball Valves", "Gate Valves", "Butterfly Valves", "Pipe Fittings"],
+        "Pumps & Pumping Systems": ["Centrifugal Pumps", "Submersible Pumps", "Chemical Pumps", "Hydraulic Pumps"],
+        "Fasteners": ["High Tensile Bolts", "Nuts & Washers", "Screws & Studs", "Anchors"],
+        "Bearings & Power Transmission": ["Ball Bearings", "Roller Bearings", "V-Belts & Pulleys", "Gear Couplings"]
+      }
+    },
+    {
+      id: "i4",
+      name: "Building Construction Material",
+      subs: ["Bricks, Cement & Sand", "Steel & Iron Bars", "Tiles, Marble & Granite", "Sanitary Ware & Fittings"],
+      subItems: {
+        "Bricks, Cement & Sand": ["Red Clay Bricks", "Fly Ash Bricks", "Portland Cement", "River Sand & M-Sand"],
+        "Steel & Iron Bars": ["TMT Rebars", "Structural Steel", "Binding Wire", "Iron Mesh"],
+        "Tiles, Marble & Granite": ["Ceramic Floor Tiles", "Vitrified Tiles", "Italian Marble", "Granite Slabs"],
+        "Sanitary Ware & Fittings": ["Wash Basins", "Water Closets", "Brass Faucets", "Showers & Diverters"]
+      }
+    },
     { id: "i5", name: "Apparel & Clothing", subs: ["Men’s, Women’s & Kids' Wear","Sarees & Ethnic Wear","Uniforms & Workwear","Fabrics & Textiles"] },
     { id: "i6", name: "FMCG and Grocery Items", subs: ["Rice, Atta & Dal","Oil & Ghee","Spices & Masala","Sugar, Salt & Jaggery","Snacks & Biscuits","Beverages & Soft Drinks","Dry Fruits & Nuts","Noodles & Instant Food","Dairy, Bread & Eggs","Chocolates & Candies","Pooja Needs","Cleaning & Household"] },
     { id: "i7", name: "Medical & Healthcare", subs: ["Pharmaceutical Drugs & Medicines","Medical Implants & Devices","Surgical Instruments","Diagnostic Equipment"] },
@@ -121,35 +162,127 @@ const COLORS = {
 };
 
 // ── Category Row Component ───
-const CategoryRow = ({ cat, color, onDelete, onUpdate }) => {
+const CategoryRow = ({ cat, color, onDelete, onUpdate, isIndustrial }) => {
   const [open, setOpen] = useState(false);
   const [editName, setEditName] = useState(false);
   const [nameVal, setNameVal] = useState(cat.name);
   const [newSub, setNewSub] = useState('');
   const [editSubIdx, setEditSubIdx] = useState(null);
   const [editSubVal, setEditSubVal] = useState('');
+
+  // Layer 2 & 3 folder state for Industrial
+  const [openFolders, setOpenFolders] = useState({});
+  const [editSubItemKey, setEditSubItemKey] = useState(null);
+  const [editSubItemVal, setEditSubItemVal] = useState('');
+  const [newSubItemVals, setNewSubItemVals] = useState({});
+
   const c = COLORS[color];
+  const subs = cat.subs || [];
+  const subItems = cat.subItems || {};
+
+  // Total count of micro-items across all subcategories
+  const totalItemsCount = Object.values(subItems).reduce((acc, curr) => acc + (Array.isArray(curr) ? curr.length : 0), 0);
+
+  const toggleFolder = (subName) => {
+    setOpenFolders(prev => ({ ...prev, [subName]: !prev[subName] }));
+  };
 
   const saveName = () => {
-    if (nameVal.trim() && nameVal !== cat.name) onUpdate(cat.id, { name: nameVal.trim(), subs: cat.subs });
+    if (nameVal.trim() && nameVal !== cat.name) {
+      onUpdate(cat.id, { name: nameVal.trim(), subs: cat.subs, subItems: cat.subItems || {} });
+    }
     setEditName(false);
   };
+
+  // Layer 2: Add Sub-category / Folder
   const addSub = () => {
-    if (!newSub.trim()) return;
-    onUpdate(cat.id, { name: cat.name, subs: [...cat.subs, newSub.trim()] });
+    const trimmed = newSub.trim();
+    if (!trimmed) return;
+    if (subs.includes(trimmed)) {
+      toast.error('Sub-category folder already exists');
+      return;
+    }
+    const newSubs = [...subs, trimmed];
+    const newSubItems = { ...subItems, [trimmed]: subItems[trimmed] || [] };
+    onUpdate(cat.id, { name: cat.name, subs: newSubs, subItems: newSubItems });
     setNewSub('');
+    setOpenFolders(prev => ({ ...prev, [trimmed]: true }));
   };
-  const deleteSub = (i) => onUpdate(cat.id, { name: cat.name, subs: cat.subs.filter((_, idx) => idx !== i) });
-  const saveSub = (i) => {
-    if (editSubVal.trim()) onUpdate(cat.id, { name: cat.name, subs: cat.subs.map((s, idx) => idx === i ? editSubVal.trim() : s) });
+
+  // Layer 2: Delete Sub-category / Folder
+  const deleteSub = (subName) => {
+    if (!window.confirm(`Delete folder "${subName}" and all its micro-categories?`)) return;
+    const newSubs = subs.filter(s => s !== subName);
+    const newSubItems = { ...subItems };
+    delete newSubItems[subName];
+    onUpdate(cat.id, { name: cat.name, subs: newSubs, subItems: newSubItems });
+  };
+
+  // Layer 2: Save / Rename Sub-category
+  const saveSub = (oldSub) => {
+    const trimmed = editSubVal.trim();
+    if (!trimmed || trimmed === oldSub) {
+      setEditSubIdx(null);
+      return;
+    }
+    const newSubs = subs.map(s => s === oldSub ? trimmed : s);
+    const newSubItems = { ...subItems };
+    newSubItems[trimmed] = newSubItems[oldSub] || [];
+    if (trimmed !== oldSub) delete newSubItems[oldSub];
+    onUpdate(cat.id, { name: cat.name, subs: newSubs, subItems: newSubItems });
     setEditSubIdx(null);
   };
 
+  // Layer 3: Add Micro-category / Item
+  const addLayer3Item = (subName) => {
+    const itemVal = (newSubItemVals[subName] || '').trim();
+    if (!itemVal) return;
+    const currentList = subItems[subName] || [];
+    if (currentList.includes(itemVal)) {
+      toast.error('Item already exists in this folder');
+      return;
+    }
+    const newSubItems = {
+      ...subItems,
+      [subName]: [...currentList, itemVal]
+    };
+    onUpdate(cat.id, { name: cat.name, subs, subItems: newSubItems });
+    setNewSubItemVals(prev => ({ ...prev, [subName]: '' }));
+  };
+
+  // Layer 3: Delete Micro-category / Item
+  const deleteLayer3Item = (subName, itemIdx) => {
+    const currentList = subItems[subName] || [];
+    const newSubItems = {
+      ...subItems,
+      [subName]: currentList.filter((_, idx) => idx !== itemIdx)
+    };
+    onUpdate(cat.id, { name: cat.name, subs, subItems: newSubItems });
+  };
+
+  // Layer 3: Save / Rename Micro-category / Item
+  const saveLayer3Item = (subName, itemIdx) => {
+    const trimmed = editSubItemVal.trim();
+    if (!trimmed) {
+      setEditSubItemKey(null);
+      return;
+    }
+    const currentList = subItems[subName] || [];
+    const newSubItems = {
+      ...subItems,
+      [subName]: currentList.map((it, idx) => idx === itemIdx ? trimmed : it)
+    };
+    onUpdate(cat.id, { name: cat.name, subs, subItems: newSubItems });
+    setEditSubItemKey(null);
+  };
+
   return (
-    <div className="border border-slate-100 rounded-xl overflow-hidden bg-white hover:shadow-sm transition-shadow">
-      {/* Header */}
-      <div className="flex items-center px-4 py-3 gap-2">
-        <span className={`w-2 h-2 rounded-full flex-shrink-0 ${c.dot}`} />
+    <div className={`border border-slate-100 rounded-xl overflow-hidden bg-white hover:shadow-sm transition-all ${
+      open && isIndustrial ? 'col-span-1 md:col-span-2 xl:col-span-3 ring-2 ring-orange-200' : ''
+    }`}>
+      {/* Layer 1 Header */}
+      <div className="flex items-center px-4 py-3 gap-2 bg-white">
+        <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${c.dot}`} />
 
         {editName ? (
           <div className="flex-1 flex items-center gap-1.5">
@@ -161,36 +294,193 @@ const CategoryRow = ({ cat, color, onDelete, onUpdate }) => {
             <button onClick={() => { setNameVal(cat.name); setEditName(false); }} className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors"><X className="w-3.5 h-3.5" /></button>
           </div>
         ) : (
-          <span className="flex-1 text-sm font-semibold text-slate-800 truncate">{cat.name}</span>
+          <div className="flex-1 min-w-0 flex items-center gap-2">
+            <span className="text-sm font-bold text-slate-800 truncate">{cat.name}</span>
+            {isIndustrial && <span className="text-[10px] text-slate-400 font-semibold hidden sm:inline">(Layer 1)</span>}
+          </div>
         )}
 
-        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full border flex-shrink-0 ${c.badge}`}>{cat.subs.length} subs</span>
+        <div className="flex items-center gap-1 flex-shrink-0">
+          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${c.badge}`}>
+            {subs.length} {isIndustrial ? 'folders' : 'subs'}
+          </span>
+          {isIndustrial && totalItemsCount > 0 && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-slate-100 text-slate-600 border-slate-200">
+              {totalItemsCount} items
+            </span>
+          )}
+        </div>
 
         {!editName && (
-          <button onClick={() => setEditName(true)} className="p-1.5 rounded-lg text-slate-300 hover:text-blue-500 hover:bg-blue-50 transition-all flex-shrink-0" title="Rename">
+          <button onClick={() => setEditName(true)} className="p-1.5 rounded-lg text-slate-300 hover:text-blue-500 hover:bg-blue-50 transition-all flex-shrink-0" title="Rename Layer 1 Category">
             <Edit2 className="w-3 h-3" />
           </button>
         )}
-        <button onClick={() => onDelete(cat.id)} className="p-1.5 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-all flex-shrink-0" title="Delete">
+        <button onClick={() => onDelete(cat.id)} className="p-1.5 rounded-lg text-slate-300 hover:text-rose-500 hover:bg-rose-50 transition-all flex-shrink-0" title="Delete Layer 1 Category">
           <Trash2 className="w-3 h-3" />
         </button>
-        <button onClick={() => setOpen(o => !o)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors flex-shrink-0">
+        <button onClick={() => setOpen(o => !o)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 transition-colors flex-shrink-0" title="Expand Category">
           {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
 
-      {/* Sub-categories */}
-      {open && (
+      {/* Layer 2 & 3: Industrial Mart 3-Level Folder System */}
+      {open && isIndustrial && (
+        <div className="px-4 pb-4 pt-3 border-t border-slate-100 bg-slate-50/50 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Folder className="w-3.5 h-3.5 text-orange-500" />
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-600">
+                Layer 2: Sub-Category Folders
+              </span>
+            </div>
+            <span className="text-[10px] font-semibold text-slate-400">Click folder to open Layer 3 micro-categories</span>
+          </div>
+
+          {/* List of Layer 2 Folders */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {subs.map((sub, i) => {
+              const isOpen = !!openFolders[sub];
+              const items = subItems[sub] || [];
+              const isEditingSub = editSubIdx === i;
+
+              return (
+                <div key={sub} className="border border-slate-200/80 rounded-xl overflow-hidden bg-white shadow-xs">
+                  {/* Layer 2 Folder Header */}
+                  <div className="flex items-center px-3 py-2 gap-2 bg-slate-50/70 hover:bg-slate-50 transition-colors">
+                    {isOpen ? (
+                      <FolderOpen className="w-4 h-4 text-orange-500 flex-shrink-0" />
+                    ) : (
+                      <Folder className="w-4 h-4 text-orange-400 flex-shrink-0" />
+                    )}
+
+                    {isEditingSub ? (
+                      <div className="flex-1 flex items-center gap-1">
+                        <input autoFocus value={editSubVal} onChange={e => setEditSubVal(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') saveSub(sub); if (e.key === 'Escape') setEditSubIdx(null); }}
+                          className="flex-1 text-xs border border-orange-300 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-orange-400"
+                        />
+                        <button onClick={() => saveSub(sub)} className="p-0.5 text-emerald-600 hover:bg-emerald-50 rounded"><Check className="w-3 h-3" /></button>
+                        <button onClick={() => setEditSubIdx(null)} className="p-0.5 text-slate-400 hover:bg-slate-100 rounded"><X className="w-3 h-3" /></button>
+                      </div>
+                    ) : (
+                      <button onClick={() => toggleFolder(sub)} className="flex-1 text-left min-w-0">
+                        <span className="text-xs font-bold text-slate-800 truncate block">{sub}</span>
+                      </button>
+                    )}
+
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-600 border border-orange-100 flex-shrink-0">
+                      {items.length} items
+                    </span>
+
+                    {!isEditingSub && (
+                      <button onClick={() => { setEditSubIdx(i); setEditSubVal(sub); }} className="p-1 rounded text-slate-400 hover:text-blue-500 hover:bg-blue-50 transition-colors flex-shrink-0" title="Rename Folder">
+                        <Edit2 className="w-2.5 h-2.5" />
+                      </button>
+                    )}
+                    <button onClick={() => deleteSub(sub)} className="p-1 rounded text-slate-400 hover:text-rose-500 hover:bg-rose-50 transition-colors flex-shrink-0" title="Delete Folder">
+                      <Trash2 className="w-2.5 h-2.5" />
+                    </button>
+                    <button onClick={() => toggleFolder(sub)} className="p-1 rounded text-slate-400 hover:bg-slate-100 transition-colors flex-shrink-0">
+                      {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    </button>
+                  </div>
+
+                  {/* Layer 3 Micro-categories (Inside Folder) */}
+                  {isOpen && (
+                    <div className="p-3 bg-white border-t border-slate-100 space-y-2">
+                      <div className="flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        <Tag className="w-3 h-3 text-blue-500" /> Layer 3: Micro-Categories / Items
+                      </div>
+
+                      {/* Items Pills */}
+                      <div className="flex flex-wrap gap-1.5 min-h-[26px]">
+                        {items.length === 0 ? (
+                          <span className="text-[11px] text-slate-400 italic">No micro-categories added yet in this folder</span>
+                        ) : items.map((item, itemIdx) => {
+                          const itemKey = `${sub}-${itemIdx}`;
+                          const isEditingItem = editSubItemKey === itemKey;
+
+                          return isEditingItem ? (
+                            <div key={itemIdx} className="flex items-center gap-1 bg-blue-50 p-1 rounded-lg border border-blue-200">
+                              <input autoFocus value={editSubItemVal} onChange={e => setEditSubItemVal(e.target.value)}
+                                onKeyDown={e => { if (e.key === 'Enter') saveLayer3Item(sub, itemIdx); if (e.key === 'Escape') setEditSubItemKey(null); }}
+                                className="text-[11px] border border-blue-300 rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-400 w-28 bg-white"
+                              />
+                              <button onClick={() => saveLayer3Item(sub, itemIdx)} className="p-0.5 text-emerald-600 hover:bg-emerald-100 rounded"><Check className="w-3 h-3" /></button>
+                              <button onClick={() => setEditSubItemKey(null)} className="p-0.5 text-slate-400 hover:bg-slate-100 rounded"><X className="w-3 h-3" /></button>
+                            </div>
+                          ) : (
+                            <span key={itemIdx} className="group inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-blue-50 text-blue-800 border border-blue-100 hover:border-blue-200 transition-colors">
+                              <Tag className="w-2.5 h-2.5 text-blue-500 flex-shrink-0" />
+                              <span>{item}</span>
+                              <button onClick={() => { setEditSubItemKey(itemKey); setEditSubItemVal(item); }} className="opacity-0 group-hover:opacity-100 transition-opacity ml-1 text-slate-400 hover:text-blue-600" title="Edit Item">
+                                <Edit2 className="w-2.5 h-2.5" />
+                              </button>
+                              <button onClick={() => deleteLayer3Item(sub, itemIdx)} className="opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-rose-600" title="Delete Item">
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+
+                      {/* Add Layer 3 Item Input */}
+                      <div className="flex items-center gap-1.5 pt-1">
+                        <input
+                          value={newSubItemVals[sub] || ''}
+                          onChange={e => setNewSubItemVals(prev => ({ ...prev, [sub]: e.target.value }))}
+                          onKeyDown={e => e.key === 'Enter' && addLayer3Item(sub)}
+                          placeholder={`+ Add micro-category under "${sub}"...`}
+                          className="flex-1 text-[11px] border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-blue-500 bg-slate-50 placeholder-slate-400"
+                        />
+                        <button
+                          onClick={() => addLayer3Item(sub)}
+                          disabled={!(newSubItemVals[sub] || '').trim()}
+                          className="px-2.5 py-1 bg-blue-600 text-white text-[11px] font-bold rounded-lg hover:bg-blue-700 transition-all disabled:opacity-40 flex items-center gap-1"
+                        >
+                          <Plus className="w-3 h-3" /> Add Item
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Add Layer 2 Sub-Category Folder Input */}
+          <div className="flex items-center gap-2 pt-2 border-t border-slate-200/60">
+            <input
+              value={newSub}
+              onChange={e => setNewSub(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && addSub()}
+              placeholder="+ Add new sub-category folder (Layer 2)..."
+              className="flex-1 text-xs border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-400 bg-white placeholder-slate-400"
+            />
+            <button
+              onClick={addSub}
+              disabled={!newSub.trim()}
+              className="flex items-center gap-1.5 px-4 py-2 bg-orange-600 text-white text-xs font-bold rounded-xl hover:bg-orange-700 transition-all disabled:opacity-40 shadow-sm"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Folder
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Non-industrial Fallback (Services & Jobs flat pills) */}
+      {open && !isIndustrial && (
         <div className="px-4 pb-3 pt-2 border-t border-slate-50 bg-slate-50/30 space-y-2">
           <div className="flex flex-wrap gap-1.5">
-            {cat.subs.map((sub, i) => (
+            {subs.map((sub, i) => (
               editSubIdx === i ? (
                 <div key={i} className="flex items-center gap-1">
                   <input autoFocus value={editSubVal} onChange={e => setEditSubVal(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') saveSub(i); if (e.key === 'Escape') setEditSubIdx(null); }}
+                    onKeyDown={e => { if (e.key === 'Enter') saveSub(sub); if (e.key === 'Escape') setEditSubIdx(null); }}
                     className="text-[11px] border border-blue-300 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-1 focus:ring-blue-400 w-28"
                   />
-                  <button onClick={() => saveSub(i)} className="p-0.5 text-emerald-600 hover:bg-emerald-50 rounded"><Check className="w-3 h-3" /></button>
+                  <button onClick={() => saveSub(sub)} className="p-0.5 text-emerald-600 hover:bg-emerald-50 rounded"><Check className="w-3 h-3" /></button>
                   <button onClick={() => setEditSubIdx(null)} className="p-0.5 text-slate-400 hover:bg-slate-100 rounded"><X className="w-3 h-3" /></button>
                 </div>
               ) : (
@@ -199,7 +489,7 @@ const CategoryRow = ({ cat, color, onDelete, onUpdate }) => {
                   <button onClick={() => { setEditSubIdx(i); setEditSubVal(sub); }} className="opacity-0 group-hover:opacity-100 transition-opacity ml-0.5" title="Edit">
                     <Edit2 className="w-2.5 h-2.5" />
                   </button>
-                  <button onClick={() => deleteSub(i)} className="opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
+                  <button onClick={() => deleteSub(sub)} className="opacity-0 group-hover:opacity-100 transition-opacity" title="Remove">
                     <X className="w-2.5 h-2.5" />
                   </button>
                 </span>
@@ -306,7 +596,7 @@ export const Categories = () => {
   const handleAdd = () => {
     if (!newCatName.trim()) return;
     const id = `${activeTab[0]}custom_${Date.now()}`;
-    const newCat = { id, name: newCatName.trim(), subs: [] };
+    const newCat = { id, name: newCatName.trim(), subs: [], subItems: {} };
     setData(prev => ({ ...prev, [activeTab]: [...prev[activeTab], newCat] }));
     setNewCatName('');
     setShowAddForm(false);
@@ -328,6 +618,7 @@ export const Categories = () => {
           const isDirty = !original || 
             original.name !== localItem.name || 
             JSON.stringify(original.subs) !== JSON.stringify(localItem.subs) ||
+            JSON.stringify(original.subItems || {}) !== JSON.stringify(localItem.subItems || {}) ||
             localItem._deleted;
             
           if (isDirty) {
@@ -341,6 +632,7 @@ export const Categories = () => {
                 id: localItem.id || '',
                 name: localItem.name || '',
                 subs: localItem.subs || [],
+                subItems: localItem.subItems || {},
                 updatedAt: serverTimestamp()
               }, { merge: true });
             }
@@ -379,7 +671,8 @@ export const Categories = () => {
   const filtered = (data[activeTab] || []).filter(c =>
     !c._deleted && (
       c.name?.toLowerCase().includes(search.toLowerCase()) ||
-      (c.subs || []).some(s => s.toLowerCase().includes(search.toLowerCase()))
+      (c.subs || []).some(s => s.toLowerCase().includes(search.toLowerCase())) ||
+      (c.subItems && Object.values(c.subItems).some(items => Array.isArray(items) && items.some(item => item.toLowerCase().includes(search.toLowerCase()))))
     )
   );
 
@@ -526,6 +819,7 @@ export const Categories = () => {
                 </div>
               ) : filtered.map(cat => (
                 <CategoryRow key={cat.id} cat={cat} color={currentTab.color}
+                  isIndustrial={activeTab === 'industrial'}
                   onDelete={handleDelete} onUpdate={handleUpdate} />
               ))}
             </div>

@@ -750,7 +750,6 @@ export const UnverifiedUsers = () => {
                                   </span>
                                 )}
                               </p>
-                              <span className="text-[11px] font-mono text-slate-400">ID: {user.id.substring(0, 10)}...</span>
                             </div>
                           </div>
                         </td>

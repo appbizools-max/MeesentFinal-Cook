@@ -2,22 +2,46 @@ const INITIAL_PRODUCTS = [
   {
     id: 'prod1',
     name: 'Industrial Plants & Machinery',
-    subCategories: ['Heavy Machinery & Equipment', 'Food Processing Machines', 'Construction Machinery', 'Woodworking Machinery']
+    subCategories: ['Heavy Machinery & Equipment', 'Food Processing Machines', 'Construction Machinery', 'Woodworking Machinery'],
+    subItems: {
+      'Heavy Machinery & Equipment': ['CNC Machines', 'Lathe Machines', 'Hydraulic Presses', 'Earthmoving Equipment', 'Industrial Compressors'],
+      'Food Processing Machines': ['Bakery Equipment', 'Dairy Processing Machinery', 'Grain Milling Equipment', 'Beverage Processing Plants'],
+      'Construction Machinery': ['Concrete Mixers', 'Road Rollers', 'Excavator Attachments', 'Tower Cranes'],
+      'Woodworking Machinery': ['Wood Lathes', 'Sawmills & Cutters', 'Edge Banders', 'CNC Wood Routers']
+    }
   },
   {
     id: 'prod2',
     name: 'Consumer Electronics & Appliances',
-    subCategories: ['Kitchen Appliances', 'Washing Machines & Dryers', 'Air Conditioners & Coolers', 'Television & Audio Systems']
+    subCategories: ['Kitchen Appliances', 'Washing Machines & Dryers', 'Air Conditioners & Coolers', 'Television & Audio Systems'],
+    subItems: {
+      'Kitchen Appliances': ['Microwaves & Ovens', 'Mixer Grinders', 'Induction Cooktops', 'Refrigerators'],
+      'Washing Machines & Dryers': ['Front Load', 'Top Load', 'Washer Dryers', 'Semi-Automatic'],
+      'Air Conditioners & Coolers': ['Split AC', 'Window AC', 'Inverter AC', 'Desert Coolers'],
+      'Television & Audio Systems': ['Smart LED TVs', 'Home Theatres', 'Soundbars', 'Bluetooth Speakers']
+    }
   },
   {
     id: 'prod3',
     name: 'Industrial & Engineering Spares',
-    subCategories: ['Industrial Valves & Fittings', 'Pumps & Pumping Systems', 'Fasteners', 'Bearings & Power Transmission']
+    subCategories: ['Industrial Valves & Fittings', 'Pumps & Pumping Systems', 'Fasteners', 'Bearings & Power Transmission'],
+    subItems: {
+      'Industrial Valves & Fittings': ['Ball Valves', 'Gate Valves', 'Butterfly Valves', 'Pipe Fittings'],
+      'Pumps & Pumping Systems': ['Centrifugal Pumps', 'Submersible Pumps', 'Chemical Pumps', 'Hydraulic Pumps'],
+      'Fasteners': ['High Tensile Bolts', 'Nuts & Washers', 'Screws & Studs', 'Anchors'],
+      'Bearings & Power Transmission': ['Ball Bearings', 'Roller Bearings', 'V-Belts & Pulleys', 'Gear Couplings']
+    }
   },
   {
     id: 'prod4',
     name: 'Building Construction Material',
-    subCategories: ['Bricks, Cement & Sand', 'Steel & Iron Bars', 'Tiles, Marble & Granite', 'Sanitary Ware & Fittings']
+    subCategories: ['Bricks, Cement & Sand', 'Steel & Iron Bars', 'Tiles, Marble & Granite', 'Sanitary Ware & Fittings'],
+    subItems: {
+      'Bricks, Cement & Sand': ['Red Clay Bricks', 'Fly Ash Bricks', 'Portland Cement', 'River Sand & M-Sand'],
+      'Steel & Iron Bars': ['TMT Rebars', 'Structural Steel', 'Binding Wire', 'Iron Mesh'],
+      'Tiles, Marble & Granite': ['Ceramic Floor Tiles', 'Vitrified Tiles', 'Italian Marble', 'Granite Slabs'],
+      'Sanitary Ware & Fittings': ['Wash Basins', 'Water Closets', 'Brass Faucets', 'Showers & Diverters']
+    }
   },
   {
     id: 'prod5',
@@ -296,6 +320,7 @@ try {
         if (matchedDoc._deleted) return;
         baseProd.name = matchedDoc.name || baseProd.name;
         baseProd.subCategories = matchedDoc.subs || baseProd.subCategories;
+        baseProd.subItems = matchedDoc.subItems || baseProd.subItems || {};
       }
       finalProds.push(baseProd);
     });
@@ -306,7 +331,8 @@ try {
         finalProds.push({
           id: doc.id,
           name: doc.name,
-          subCategories: doc.subs || []
+          subCategories: doc.subs || [],
+          subItems: doc.subItems || {}
         });
       }
     });

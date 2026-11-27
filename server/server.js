@@ -1070,6 +1070,74 @@ cron.schedule('0 10,18 * * *', () => {
 console.log('[Cron] Vendor plan expiration check scheduled — runs twice daily at 10:00 AM and 6:00 PM IST.');
 // ─────────────────────────────────────────────────────────────────────────────
 
+// ── Automatic Background FCM Push Notification Dispatcher ─────────────────────
+// Automatically listens for newly created notification records in Firestore and dispatches
+// real FCM push notifications directly to the recipient user's device so notifications
+// arrive immediately even when the mobile app is in the background or killed!
+function startNotificationDispatcher() {
+  console.log('[Notification Dispatcher] Listening for user-specific push notifications...');
+  try {
+    const startTime = new Date();
+    adminDb.collection('notifications')
+      .where('createdAt', '>=', startTime.toISOString())
+      .onSnapshot((snapshot) => {
+        snapshot.docChanges().forEach(async (change) => {
+          if (change.type === 'added') {
+            const notif = change.doc.data();
+            const notifId = change.doc.id;
+
+            // Only process user-specific notifications that have not been delivered via push yet
+            if (notif.userId && !notif.fcmPushSent) {
+              try {
+                const userDoc = await adminDb.collection('users').doc(notif.userId).get();
+                if (!userDoc.exists) return;
+
+                const token = userDoc.data()?.fcmToken;
+                if (!token) return;
+
+                const notifTitle = notif.title || 'New Notification';
+                const notifBody = notif.body || notif.message || '';
+
+                const payload = {
+                  token: token,
+                  notification: {
+                    title: notifTitle,
+                    body: notifBody,
+                  },
+                  data: {
+                    type: notif.type || 'general',
+                    screen: notif.screen || 'MyLeads',
+                    module: notif.module || 'services',
+                    click_action: 'FLUTTER_NOTIFICATION_CLICK',
+                  },
+                  android: {
+                    notification: {
+                      sound: 'default',
+                      priority: 'high',
+                      channelId: notif.module === 'services' ? 'services_mart' : 'default',
+                    }
+                  }
+                };
+
+                await admin.messaging().send(payload);
+                await adminDb.collection('notifications').doc(notifId).update({ fcmPushSent: true });
+                console.log(`[FCM Auto-Push] Sent push to user ${notif.userId} (${notif.type || 'lead'}): ${notifTitle}`);
+              } catch (pushErr) {
+                console.warn(`[FCM Auto-Push] Error sending to user ${notif.userId}:`, pushErr.message);
+              }
+            }
+          }
+        });
+      }, (err) => {
+        console.warn('[Notification Dispatcher] onSnapshot notice:', err.message);
+      });
+  } catch (err) {
+    console.warn('[Notification Dispatcher] Setup error:', err.message);
+  }
+}
+
+startNotificationDispatcher();
+
 app.listen(PORT, () => {
   console.log(`[Meesent Server] Running on http://localhost:${PORT}`);
 });

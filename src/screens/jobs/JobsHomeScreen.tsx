@@ -110,7 +110,7 @@ const JobsHomeScreen = ({ navigation }: any) => {
       )
     );
 
-    const isLocked = (clickedJob?.isUrgentHiring || isSalaryOver20k()) && !isPremium && !isJobOwner;
+    const isLocked = isSalaryOver20k() && !isPremium && !isJobOwner;
 
     if (isLocked) {
       setLockedJobData(clickedJob);
@@ -235,7 +235,7 @@ const JobsHomeScreen = ({ navigation }: any) => {
       const activeJobs = allJobs.filter((j: any) => {
         if (j.status !== 'Active') return false;
 
-        // 30 days expiry limit for User-posted jobs
+        // 90 days expiry limit for User-posted jobs
         if (j.source === 'User' || j.postedBy) {
           if (j.expiryDate) {
             const exp = j.expiryDate.toDate ? j.expiryDate.toDate() : new Date(j.expiryDate);
@@ -243,7 +243,7 @@ const JobsHomeScreen = ({ navigation }: any) => {
           } else if (j.createdAt) {
             const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
             const diffDays = (new Date().getTime() - created.getTime()) / (1000 * 3600 * 24);
-            if (diffDays > 30) return false;
+            if (diffDays > 90) return false;
           }
         }
         return true;
@@ -288,11 +288,8 @@ const JobsHomeScreen = ({ navigation }: any) => {
 
       // Sort: local district jobs first, then by date
       const sortedJobs = activeJobs.sort((a: any, b: any) => {
-        const isUserPremium = seekerPlanActive && seekerPlanExpiry && (seekerPlanExpiry.toDate ? seekerPlanExpiry.toDate() : new Date(seekerPlanExpiry)) > new Date();
-        if (isUserPremium) {
-          if (a.isUrgentHiring && !b.isUrgentHiring) return -1;
-          if (!a.isUrgentHiring && b.isUrgentHiring) return 1;
-        }
+        if (a.isUrgentHiring && !b.isUrgentHiring) return -1;
+        if (!a.isUrgentHiring && b.isUrgentHiring) return 1;
 
         const aLocal = isJobInUserArea(a);
         const bLocal = isJobInUserArea(b);
@@ -321,23 +318,14 @@ const JobsHomeScreen = ({ navigation }: any) => {
         return !(cat.includes('central') || cat.includes('state') || cat.includes('govt') || cat.includes('government'));
       });
 
-      // For premium users, keep ALL Urgent Hiring jobs at the absolute top of the feed
-      const isUserPremium = seekerPlanActive && seekerPlanExpiry && (seekerPlanExpiry.toDate ? seekerPlanExpiry.toDate() : new Date(seekerPlanExpiry)) > new Date();
-      let finalPrivateList: any[] = [];
+      // Keep ALL Urgent Hiring jobs at the top of the feed for all users
+      const urgentPrivate = allPrivate.filter(j => j.isUrgentHiring);
+      const nonUrgentPrivate = allPrivate.filter(j => !j.isUrgentHiring);
 
-      if (isUserPremium) {
-        const urgentPrivate = allPrivate.filter(j => j.isUrgentHiring);
-        const nonUrgentPrivate = allPrivate.filter(j => !j.isUrgentHiring);
+      const localUrgent = urgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
+      const localNonUrgent = nonUrgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
 
-        // Filter only local jobs for premium
-        const localUrgent = urgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
-        const localNonUrgent = nonUrgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
-
-        finalPrivateList = [...localUrgent, ...localNonUrgent];
-      } else {
-        // Filter only local jobs for non-premium
-        finalPrivateList = allPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
-      }
+      const finalPrivateList = [...localUrgent, ...localNonUrgent];
 
       const privateList = finalPrivateList.slice(0, 15);
 

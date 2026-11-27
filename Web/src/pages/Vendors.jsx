@@ -727,13 +727,18 @@ export const Vendors = () => {
                         {/* Business & Owner */}
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
-                              {vendor.businessImage ? (
-                                <img src={vendor.businessImage} alt="" className="w-full h-full object-cover" />
-                              ) : (
-                                <Store className="w-5 h-5 text-slate-400" />
-                              )}
-                            </div>
+                            {(() => {
+                              const vendorImg = vendor.businessImage || vendor.image || (Array.isArray(vendor.images) && vendor.images[0]) || vendor.businessLogo || vendor.logo;
+                              return (
+                                <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center overflow-hidden border border-slate-200 shrink-0">
+                                  {vendorImg ? (
+                                    <img src={vendorImg} alt="" className="w-full h-full object-cover" />
+                                  ) : (
+                                    <Store className="w-5 h-5 text-slate-400" />
+                                  )}
+                                </div>
+                              );
+                            })()}
                             <div className="truncate max-w-[200px]">
                               <p className="font-semibold text-slate-900 text-sm leading-tight truncate">
                                 {vendor.businessName}
@@ -1004,7 +1009,6 @@ export const Vendors = () => {
                   </div>
                   <div>
                     <h3 className="text-base font-bold text-slate-900 leading-tight">{selectedVendor.businessName}</h3>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5">ID: {selectedVendor.id}</p>
                   </div>
                 </div>
                 <button

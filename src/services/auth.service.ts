@@ -281,6 +281,9 @@ class AuthService {
             status: 'inactive',
             startDate: null,
           };
+          newUserData.seekerPlanActive = true;
+          newUserData.seekerPlanExpiry = new Date('2099-12-31T23:59:59.000Z');
+          newUserData.seekerPlan = 'lifetime_free';
           newUserData.createdAt = serverTimestamp();
         }
 

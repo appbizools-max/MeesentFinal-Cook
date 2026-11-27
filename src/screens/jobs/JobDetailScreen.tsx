@@ -694,7 +694,44 @@ const JobDetailScreen = () => {
     )
   );
 
-  const isLocked = (job?.isUrgentHiring || isSalaryOver20k()) && !isPremium && !isJobOwner;
+  const handleDeleteJob = () => {
+    Alert.alert(
+      'Delete Job Opening?',
+      `Are you sure you want to delete "${job?.title || 'this job'}"? This will permanently remove your job posting and all applicant records.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              if (!jobId) return;
+              await deleteDoc(doc(db, 'jobs', jobId));
+
+              // Clean up applications
+              try {
+                const qApps = query(collection(db, 'job_applications'), where('jobId', '==', jobId));
+                const appsSnap = await getDocs(qApps);
+                const deletePromises = appsSnap.docs.map((d) => deleteDoc(d.ref));
+                await Promise.all(deletePromises);
+              } catch (cleanErr) {
+                console.warn('Error cleaning up applications:', cleanErr);
+              }
+
+              Alert.alert('Job Deleted', 'Your job post has been deleted successfully.', [
+                { text: 'OK', onPress: () => navigation.goBack() }
+              ]);
+            } catch (err: any) {
+              console.error('Error deleting job:', err);
+              Alert.alert('Error', err.message || 'Failed to delete job post');
+            }
+          }
+        }
+      ]
+    );
+  };
+
+  const isLocked = isSalaryOver20k() && !isPremium && !isJobOwner;
 
   if (isLocked) {
     return (
@@ -715,9 +752,7 @@ const JobDetailScreen = () => {
                 </View>
                 <Text style={styles.popupTitle}>Unlock More Jobs and High Pay</Text>
                 <Text style={styles.popupSubTitle}>
-                  {isSalaryOver20k()
-                    ? `This job offers a high-paying salary of ${job.salary}. Unlock direct calls and WhatsApp contact to apply.`
-                    : "This is a Featured/Urgent Hiring job. Unlock direct calls and WhatsApp contact to apply."}
+                  {`This job offers a high-paying salary of ${job?.salary || 'over ₹20,000'}. Unlock direct calls and WhatsApp contact to apply.`}
                 </Text>
               </View>
 
@@ -801,18 +836,26 @@ const JobDetailScreen = () => {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFF" />
 
-      {/* Corporate Header Nav */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
-          <Ionicons name="arrow-back" size={24} color="#1E293B" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>Job Details</Text>
-        <View style={styles.headerRight}>
-          <TouchableOpacity style={styles.headerActionBtn} onPress={onShare}>
-            <Ionicons name="share-social-outline" size={22} color="#64748B" />
+        {/* Corporate Header Nav */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBackBtn}>
+            <Ionicons name="arrow-back" size={24} color="#1E293B" />
           </TouchableOpacity>
+          <Text style={styles.headerTitle} numberOfLines={1}>Job Details</Text>
+          <View style={styles.headerRight}>
+            {isJobOwner && (
+              <TouchableOpacity
+                style={[styles.headerActionBtn, { backgroundColor: '#fef2f2', marginRight: 6 }]}
+                onPress={handleDeleteJob}
+              >
+                <Ionicons name="trash-outline" size={20} color="#ef4444" />
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity style={styles.headerActionBtn} onPress={onShare}>
+              <Ionicons name="share-social-outline" size={22} color="#64748B" />
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 180 + insets.bottom }} style={{ backgroundColor: '#FFF' }}>
 

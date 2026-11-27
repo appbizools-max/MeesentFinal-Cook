@@ -31,6 +31,7 @@ export default function ProductsScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
   const [activeTabId, setActiveTabId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [expandedSubCat, setExpandedSubCat] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   // Vendor listing state
@@ -41,6 +42,76 @@ export default function ProductsScreen({ route, navigation }: any) {
   // Mart banners state
   const [martBanners, setMartBanners] = useState<any[]>([]);
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+
+  // Hierarchy search recommendations (Layer 3 Items, Layer 2 Folders, Layer 1 Categories)
+  const recommendations = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+
+    const recs: {
+      type: 'item' | 'subcategory' | 'category';
+      title: string;
+      subtitle: string;
+      category: string;
+      subCategory: string;
+      icon: any;
+      id?: string;
+    }[] = [];
+
+    // 1. Check Layer 3 items in ALL_PRODUCTS
+    ALL_PRODUCTS.forEach((prod: any) => {
+      const subItems = prod.subItems || {};
+      Object.keys(subItems).forEach(sub => {
+        const items: string[] = subItems[sub] || [];
+        items.forEach(item => {
+          if (item.toLowerCase().includes(q)) {
+            recs.push({
+              type: 'item',
+              title: item,
+              subtitle: `Micro-Category in ${sub} • ${prod.name}`,
+              category: prod.name,
+              subCategory: item,
+              icon: 'pricetag',
+            });
+          }
+        });
+      });
+    });
+
+    // 2. Check Layer 2 sub-categories
+    ALL_PRODUCTS.forEach((prod: any) => {
+      (prod.subCategories || []).forEach((sub: string) => {
+        if (sub.toLowerCase().includes(q)) {
+          const itemCount = (prod.subItems && prod.subItems[sub]) ? prod.subItems[sub].length : 0;
+          recs.push({
+            type: 'subcategory',
+            title: sub,
+            subtitle: `Folder in ${prod.name}${itemCount > 0 ? ` (${itemCount} items)` : ''}`,
+            category: prod.name,
+            subCategory: sub,
+            icon: 'folder',
+          });
+        }
+      });
+    });
+
+    // 3. Check Layer 1 categories
+    ALL_PRODUCTS.forEach((prod: any) => {
+      if (prod.name.toLowerCase().includes(q)) {
+        recs.push({
+          type: 'category',
+          title: prod.name,
+          subtitle: `Main Category (${prod.subCategories?.length || 0} sub-categories)`,
+          category: prod.name,
+          subCategory: '',
+          icon: 'grid',
+          id: prod.id,
+        });
+      }
+    });
+
+    return recs.slice(0, 6);
+  }, [searchQuery]);
 
   useEffect(() => {
     const q = query(collection(db, 'banners'));
@@ -160,18 +231,47 @@ export default function ProductsScreen({ route, navigation }: any) {
     }
   };
 
-  const renderSubCategory = (sub: string, categoryName: string) => {
+  const renderSubCategory = (sub: string, categoryName: string, product: any) => {
     try {
       const subKey = getSubKey(sub);
       const translatedSub = t(`subcategories.${subKey}`);
       const displaySub = translatedSub === `subcategories.${subKey}` ? sub : translatedSub;
+      const microItems: string[] = product?.subItems && Array.isArray(product.subItems[sub]) ? product.subItems[sub] : [];
+      const hasMicro = microItems.length > 0;
+      const isExpanded = expandedSubCat === sub;
+
       return (
         <TouchableOpacity
           key={sub}
-          style={styles.pill}
-          onPress={() => navigation.navigate('BusinessList', { category: categoryName, subCategory: sub })}
+          style={[styles.pill, hasMicro && styles.folderPill, isExpanded && styles.pillActiveFolder]}
+          onPress={() => {
+            if (hasMicro) {
+              setExpandedSubCat(isExpanded ? null : sub);
+            } else {
+              navigation.navigate('BusinessList', { category: categoryName, subCategory: sub });
+            }
+          }}
+          activeOpacity={0.8}
         >
-          <Text style={styles.pillText} numberOfLines={2}>{displaySub}</Text>
+          {hasMicro && (
+            <Ionicons
+              name={isExpanded ? "folder-open" : "folder"}
+              size={14}
+              color={isExpanded ? PRIMARY_COLOR : "#f59e0b"}
+              style={{ marginRight: 5 }}
+            />
+          )}
+          <Text style={[styles.pillText, isExpanded && styles.pillTextActiveFolder]} numberOfLines={2}>
+            {displaySub}
+          </Text>
+          {hasMicro && (
+            <Ionicons
+              name={isExpanded ? "chevron-up" : "chevron-down"}
+              size={13}
+              color={isExpanded ? PRIMARY_COLOR : "#94a3b8"}
+              style={{ marginLeft: 4 }}
+            />
+          )}
         </TouchableOpacity>
       );
     } catch (error) {
@@ -358,8 +458,55 @@ export default function ProductsScreen({ route, navigation }: any) {
       </SafeAreaView>
 
       {showVendors ? (
-        /* --- Vendor Search Results --- */
-        <View style={{ flex: 1 }}>
+        /* --- Vendor Search Results & Smart Recommendations --- */
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 80 + insets.bottom }}
+        >
+          {/* Smart Hierarchy Recommendations */}
+          {recommendations.length > 0 && (
+            <View style={styles.recContainer}>
+              <View style={styles.recHeaderRow}>
+                <Ionicons name="sparkles" size={14} color={PRIMARY_COLOR} />
+                <Text style={styles.recHeaderTitle}>Category & Item Recommendations</Text>
+              </View>
+              {recommendations.map((rec, idx) => (
+                <TouchableOpacity
+                  key={`${rec.type}-${rec.title}-${idx}`}
+                  style={styles.recItem}
+                  onPress={() => {
+                    if (rec.type === 'category') {
+                      setActiveTabId(rec.id || 'all');
+                      setSearchQuery('');
+                    } else {
+                      navigation.navigate('BusinessList', {
+                        category: rec.category,
+                        subCategory: rec.subCategory,
+                      });
+                    }
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <View style={[
+                    styles.recIconCircle,
+                    rec.type === 'item' ? styles.recIconItem : rec.type === 'subcategory' ? styles.recIconSub : styles.recIconCat
+                  ]}>
+                    <Ionicons
+                      name={rec.icon}
+                      size={14}
+                      color={rec.type === 'item' ? '#2563eb' : rec.type === 'subcategory' ? '#d97706' : '#7c3aed'}
+                    />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.recItemTitle} numberOfLines={1}>{rec.title}</Text>
+                    <Text style={styles.recItemSub} numberOfLines={1}>{rec.subtitle}</Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
           <View style={styles.resultsHeader}>
             <Text style={styles.resultsCount}>
               {loadingVendors ? 'Searching...' : `${filteredVendors.length} Manufacturer${filteredVendors.length !== 1 ? 's' : ''} found`}
@@ -376,15 +523,15 @@ export default function ProductsScreen({ route, navigation }: any) {
               <Text style={styles.emptyText}>No manufacturers found for "{searchQuery}"</Text>
             </View>
           ) : (
-            <FlatList
-              data={filteredVendors}
-              keyExtractor={(item) => item.id}
-              renderItem={renderVendorCard}
-              contentContainerStyle={{ padding: 15, paddingBottom: 80 + insets.bottom }}
-              showsVerticalScrollIndicator={false}
-            />
+            <View style={{ padding: 15 }}>
+              {filteredVendors.map((item) => (
+                <View key={item.id} style={{ marginBottom: 12 }}>
+                  {renderVendorCard({ item })}
+                </View>
+              ))}
+            </View>
           )}
-        </View>
+        </ScrollView>
       ) : (
         /* --- Category Pills View --- */
         <ScrollView
@@ -464,8 +611,51 @@ export default function ProductsScreen({ route, navigation }: any) {
                     {(() => { const trans = t(`product_categories.${product.id}`); return trans.startsWith('product_categories.') ? product.name : trans; })()}
                   </Text>
                   <View style={styles.pillGrid}>
-                    {product.subCategories.map((sub) => renderSubCategory(sub, product.name))}
+                    {product.subCategories.map((sub: string) => renderSubCategory(sub, product.name, product))}
                   </View>
+
+                  {/* Layer 3 Micro-categories Expansion Drawer */}
+                  {expandedSubCat && product.subCategories?.includes(expandedSubCat) && (product as any).subItems?.[expandedSubCat] && (
+                    <View style={styles.layer3Container}>
+                      <View style={styles.layer3Header}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
+                          <Ionicons name="folder-open" size={16} color={PRIMARY_COLOR} />
+                          <Text style={styles.layer3Title} numberOfLines={1}>{expandedSubCat}</Text>
+                          <View style={styles.layer3CountBadge}>
+                            <Text style={styles.layer3CountText}>{((product as any).subItems[expandedSubCat] || []).length} items</Text>
+                          </View>
+                        </View>
+                        <TouchableOpacity onPress={() => setExpandedSubCat(null)} style={{ padding: 4 }}>
+                          <Ionicons name="close-circle" size={18} color="#94a3b8" />
+                        </TouchableOpacity>
+                      </View>
+
+                      <Text style={styles.layer3HintText}>Select specialized micro-category:</Text>
+
+                      <View style={styles.layer3PillGrid}>
+                        {((product as any).subItems[expandedSubCat] || []).map((microItem: string) => (
+                          <TouchableOpacity
+                            key={microItem}
+                            style={styles.microPill}
+                            onPress={() => navigation.navigate('BusinessList', { category: product.name, subCategory: microItem })}
+                            activeOpacity={0.8}
+                          >
+                            <Ionicons name="pricetag" size={11} color={PRIMARY_COLOR} style={{ marginRight: 5 }} />
+                            <Text style={styles.microPillText} numberOfLines={1}>{microItem}</Text>
+                          </TouchableOpacity>
+                        ))}
+
+                        <TouchableOpacity
+                          style={styles.viewAllSubPill}
+                          onPress={() => navigation.navigate('BusinessList', { category: product.name, subCategory: expandedSubCat })}
+                          activeOpacity={0.8}
+                        >
+                          <Ionicons name="grid-outline" size={12} color="#ffffff" style={{ marginRight: 5 }} />
+                          <Text style={styles.viewAllSubText}>View All in {expandedSubCat}</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  )}
                 </View>
               </View>
             ))}
@@ -538,6 +728,154 @@ const styles = StyleSheet.create({
   },
   gridContainer: { padding: 5 },
   pillText: { fontSize: 13, fontWeight: '700', color: '#334155', textAlign: 'center' },
+  folderPill: {
+    borderColor: '#fed7aa',
+    backgroundColor: '#fffdf5',
+  },
+  pillActiveFolder: {
+    borderColor: '#93c5fd',
+    backgroundColor: '#eff6ff',
+  },
+  pillTextActiveFolder: {
+    color: '#1d4ed8',
+  },
+  layer3Container: {
+    backgroundColor: '#f8fafc',
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 16,
+    marginTop: 4,
+  },
+  layer3Header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  layer3Title: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#1e293b',
+    flexShrink: 1,
+  },
+  layer3CountBadge: {
+    backgroundColor: '#e0f2fe',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  layer3CountText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0369a1',
+  },
+  layer3HintText: {
+    fontSize: 11,
+    color: '#64748b',
+    marginBottom: 10,
+  },
+  layer3PillGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  microPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'white',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  microPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1e40af',
+  },
+  viewAllSubPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  viewAllSubText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#ffffff',
+  },
+  // Hierarchy Recommendations styles
+  recContainer: {
+    backgroundColor: '#ffffff',
+    marginHorizontal: 15,
+    marginTop: 10,
+    marginBottom: 12,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  recHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9',
+    marginBottom: 6,
+  },
+  recHeaderTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: '#1e293b',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  recItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f8fafc',
+    gap: 10,
+  },
+  recIconCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recIconItem: {
+    backgroundColor: '#eff6ff',
+  },
+  recIconSub: {
+    backgroundColor: '#fef3c7',
+  },
+  recIconCat: {
+    backgroundColor: '#f3e8ff',
+  },
+  recItemTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0f172a',
+  },
+  recItemSub: {
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
   eliteBanner: {
     padding: 30,
     minHeight: 180,

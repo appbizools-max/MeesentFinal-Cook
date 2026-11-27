@@ -303,29 +303,78 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
   };
 
   const allSubCategoriesWithParent = React.useMemo(() => {
-    const source = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
-    const flattened: { subCategory: string; parentCategory: string }[] = [];
+    const source: any[] = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
+    const flattened: { subCategory: string; parentCategory: string; baseCategory?: string; isMicro?: boolean }[] = [];
     source.forEach(cat => {
-      cat.subCategories.forEach(sub => {
-        flattened.push({ subCategory: sub, parentCategory: cat.name });
+      (cat.subCategories || []).forEach((sub: string) => {
+        // If this sub-category has Layer 3 micro-items, include them
+        const microItems: string[] = cat.subItems && Array.isArray(cat.subItems[sub]) ? cat.subItems[sub] : [];
+        if (microItems.length > 0) {
+          microItems.forEach(item => {
+            flattened.push({
+              subCategory: item,
+              parentCategory: `${cat.name} > ${sub}`,
+              baseCategory: cat.name,
+              isMicro: true,
+            });
+          });
+        }
+        // Also include the Layer 2 subcategory itself
+        flattened.push({
+          subCategory: sub,
+          parentCategory: cat.name,
+          baseCategory: cat.name,
+          isMicro: false,
+        });
       });
     });
     return flattened;
   }, [type]);
 
   const subCategoriesToDisplay = (() => {
+    const query = subSearchQuery.toLowerCase();
     if (!category) {
-      return allSubCategoriesWithParent
-        .filter(item => item.subCategory.toLowerCase().includes(subSearchQuery.toLowerCase()));
+      return allSubCategoriesWithParent.filter(item =>
+        item.subCategory.toLowerCase().includes(query) ||
+        item.parentCategory.toLowerCase().includes(query)
+      );
     }
-    const source = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
+    const source: any[] = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
     const found = source.find(c => c.name === category);
-    return (found?.subCategories || []).filter(sub =>
-      sub.toLowerCase().includes(subSearchQuery.toLowerCase())
-    ).map(sub => ({ subCategory: sub, parentCategory: category }));
+    if (!found) return [];
+
+    const list: { subCategory: string; parentCategory: string; baseCategory?: string; isMicro?: boolean }[] = [];
+    (found.subCategories || []).forEach((sub: string) => {
+      const microItems: string[] = found.subItems && Array.isArray(found.subItems[sub]) ? found.subItems[sub] : [];
+      if (microItems.length > 0) {
+        microItems.forEach(item => {
+          if (
+            item.toLowerCase().includes(query) ||
+            sub.toLowerCase().includes(query) ||
+            found.name.toLowerCase().includes(query)
+          ) {
+            list.push({
+              subCategory: item,
+              parentCategory: `${found.name} > ${sub}`,
+              baseCategory: found.name,
+              isMicro: true,
+            });
+          }
+        });
+      }
+      if (sub.toLowerCase().includes(query) || found.name.toLowerCase().includes(query)) {
+        list.push({
+          subCategory: sub,
+          parentCategory: found.name,
+          baseCategory: found.name,
+          isMicro: false,
+        });
+      }
+    });
+    return list;
   })();
 
-  const handleSubCategorySelect = (item: { subCategory: string; parentCategory: string }) => {
+  const handleSubCategorySelect = (item: { subCategory: string; parentCategory: string; baseCategory?: string; isMicro?: boolean }) => {
     if (!isEditing && userRegisteredSubCats.includes(item.subCategory)) {
       Alert.alert(
         "Sub-Category Already Registered",
@@ -334,7 +383,7 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
       return;
     }
     setSubCategory(item.subCategory);
-    setCategory(item.parentCategory);
+    setCategory(item.baseCategory || item.parentCategory);
     setShowSubModal(false);
     setSubSearchQuery('');
   };
@@ -1210,7 +1259,17 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
                 >
                   <View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      {item.isMicro ? (
+                        <Ionicons name="pricetag" size={13} color="#2563eb" style={{ marginRight: 2 }} />
+                      ) : (
+                        <Ionicons name="folder" size={13} color="#f59e0b" style={{ marginRight: 2 }} />
+                      )}
                       <Text style={styles.categoryItemText}>{item.subCategory}</Text>
+                      {item.isMicro && (
+                        <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4 }}>
+                          <Text style={{ fontSize: 9, fontWeight: '700', color: '#2563eb' }}>Micro-Item</Text>
+                        </View>
+                      )}
                       {isAlreadyRegistered && (
                         <View style={{ backgroundColor: '#fee2e2', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
                           <Text style={{ fontSize: 10, fontWeight: '700', color: '#dc2626' }}>Already Registered</Text>

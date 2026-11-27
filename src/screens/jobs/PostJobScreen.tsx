@@ -405,13 +405,13 @@ export default function PostJobScreen({ navigation }: any) {
 
   const [selectedExpiryDate, setSelectedExpiryDate] = useState<Date>(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 30); // Default to 30 days
+    d.setDate(d.getDate() + 90); // Default to 90 days
     return d;
   });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [tempCalendarDate, setTempCalendarDate] = useState<Date>(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 30);
+    d.setDate(d.getDate() + 90);
     return d;
   });
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
@@ -700,9 +700,9 @@ export default function PostJobScreen({ navigation }: any) {
       // Calculate expiry date from user selection (normalized to end of that day 23:59:59)
       const expiryDate = new Date(selectedExpiryDate);
       expiryDate.setHours(23, 59, 59, 999);
-      // Hard cap: maximum 60 days (2 months) from today
+      // Hard cap: maximum 90 days from today
       const maxCap = new Date();
-      maxCap.setDate(maxCap.getDate() + 60);
+      maxCap.setDate(maxCap.getDate() + 90);
       maxCap.setHours(23, 59, 59, 999);
       const finalExpiryDate = expiryDate > maxCap ? maxCap : expiryDate;
 

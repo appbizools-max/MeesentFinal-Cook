@@ -1,5 +1,6 @@
 import { collection, query, where, getDocs, doc, getDoc, addDoc, updateDoc, increment } from 'firebase/firestore';
 import { db, auth } from './firebase';
+import { BACKEND_CONFIG } from '../config/backend';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000; // 1 week in milliseconds
 
@@ -95,7 +96,8 @@ class LeadService {
 
     // 2. Trigger instant push notification via backend server FCM endpoint
     try {
-      fetch('http://10.0.2.2:5000/api/send-lead-notification', {
+      const serverUrl = BACKEND_CONFIG.API_URL || 'http://localhost:5000';
+      fetch(`${serverUrl}/api/send-lead-notification`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

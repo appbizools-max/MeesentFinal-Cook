@@ -259,7 +259,7 @@ export default function JobsSidebar({ visible, onClose, navigation }: SidebarPro
                   source={require('../../assets/main logo.png')}
                   style={{ width: 32, height: 32, resizeMode: 'contain', marginBottom: 6 }}
                 />
-                <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.3.0'}</Text>
+                <Text style={styles.versionText}>{t('sidebar.version')} {Constants.expoConfig?.version || '1.3.1'}</Text>
                 <Text style={styles.brandText}>Meesent App</Text>
               </View>
             </View>

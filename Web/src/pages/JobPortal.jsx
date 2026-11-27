@@ -171,7 +171,7 @@ const getInitialFormState = (category = 'Private Jobs') => ({
   title: '',
   company: '',
   category: category,
-  subCategory: category === 'Private Jobs' ? 'New Job' : 'Job',
+  subCategory: category === 'Private Jobs' ? 'New Job' : 'Post',
   jobType: 'Full Time',
   minSalary: '',
   maxSalary: '',
@@ -378,8 +378,8 @@ export const JobPortal = () => {
         title: formData.title.trim(),
         company: formData.company.trim() || (isPrivate ? 'Confidential Employer' : formData.category),
         category: formData.category,
-        subCategory: formData.subCategory || (isPrivate ? 'New Job' : 'Job'),
-        jobType: formData.jobType || 'Full Time',
+        subCategory: formData.subCategory || (isPrivate ? 'New Job' : 'Post'),
+        jobType: isPrivate ? (formData.jobType || 'Full Time') : (formData.subCategory || 'Post'),
         minSalary: minSalaryNum || null,
         maxSalary: maxSalaryNum || null,
         salary: formattedSalary,
@@ -404,7 +404,7 @@ export const JobPortal = () => {
         imageUrl: isPrivate ? '' : finalImageUrl, // Image removed for Private Jobs
         bannerMode: isPrivate ? null : (formData.bannerMode || 'text'),
         bannerText: isPrivate ? '' : (formData.bannerText ? formData.bannerText.trim() : ''),
-        source: 'Admin',
+        source: isEditing ? (jobs.find(j => j.id === editingId)?.source || 'Admin') : 'Admin',
         isVerified: true,
         updatedAt: serverTimestamp(),
       };
@@ -459,7 +459,7 @@ export const JobPortal = () => {
       title: job.title || '',
       company: job.company || '',
       category: job.category || 'Private Jobs',
-      subCategory: job.subCategory || (job.category === 'Private Jobs' ? 'New Job' : 'Job'),
+      subCategory: job.subCategory || (job.category === 'Private Jobs' ? 'New Job' : 'Post'),
       jobType: job.jobType || job.type || 'Full Time',
       minSalary: job.minSalary || '',
       maxSalary: job.maxSalary || '',
@@ -566,7 +566,17 @@ export const JobPortal = () => {
         job.company?.toLowerCase().includes(searchQuery.toLowerCase());
       
       const matchesTab = activeTab === 'All' || job.category?.includes(activeTab);
-      const matchesSubTab = activeSubTab === 'All' || job.subCategory === activeSubTab;
+      const matchesSubTab = activeSubTab === 'All' || (() => {
+        const sub = (job.subCategory || job.jobType || '').toLowerCase();
+        const tab = activeSubTab.toLowerCase();
+        if (tab === 'post' || tab === 'job') {
+          return sub === 'post' || sub === 'job' || (!sub.includes('key') && !sub.includes('hall') && !sub.includes('admit') && !sub.includes('result'));
+        }
+        if (tab === 'key') return sub.includes('key') || sub.includes('paper');
+        if (tab === 'hall ticket' || tab === 'hallticket') return sub.includes('hall') || sub.includes('ticket') || sub.includes('admit');
+        if (tab === 'result') return sub.includes('result');
+        return sub === tab;
+      })();
       const matchesLocation = selectedLocation === 'All' || job.location === selectedLocation;
 
       let matchesDate = true;
@@ -699,7 +709,7 @@ export const JobPortal = () => {
             {/* Sub-Category Chips for Government mode */}
             {activeTab !== 'Private' && !isUserPostMode && !isPaidPostMode && (
               <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200/50">
-                {['All', 'Job', 'Key', 'Hallticket', 'Result'].map((sub) => (
+                {['All', 'Post', 'Key', 'Hall Ticket', 'Result'].map((sub) => (
                   <button
                     key={sub}
                     type="button"
@@ -826,7 +836,13 @@ export const JobPortal = () => {
                                 )}
                               </h4>
                               <p className="text-xs text-slate-400 truncate mt-0.5">
-                                {activeTab === 'Private' ? (job.company || 'Private Employer') : (job.company || job.category || 'Govt Department')}
+                                {job.source === 'User' || job.postedBy ? (
+                                  <span className="text-blue-600 font-medium">
+                                    User: {userName} {job.contactNumber ? `(${job.contactNumber})` : ''} • {job.company || 'Employer'}
+                                  </span>
+                                ) : (
+                                  activeTab === 'Private' ? (job.company || 'Private Employer') : (job.company || job.category || 'Govt Department')
+                                )}
                               </p>
                             </div>
                           </div>
@@ -1003,7 +1019,7 @@ export const JobPortal = () => {
                             key={cat}
                             type="button"
                             onClick={() => {
-                              const newSub = cat === 'Private Jobs' ? 'New Job' : 'Job';
+                              const newSub = cat === 'Private Jobs' ? 'New Job' : 'Post';
                               const newState = cat === 'Central Govt' ? 'All India' : (formData.state === 'All India' ? 'Telangana' : formData.state);
                               setFormData(prev => ({ 
                                 ...prev, 
@@ -1519,12 +1535,19 @@ export const JobPortal = () => {
                           <label className="text-xs font-semibold text-slate-700">Notice Type / Sub-Category</label>
                           <select 
                             className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-xs focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all cursor-pointer"
-                            value={formData.subCategory || 'Job'} 
+                            value={
+                              formData.subCategory === 'Job' ? 'Post' :
+                              formData.subCategory?.includes('Key') ? 'Key' :
+                              formData.subCategory?.includes('Hall') || formData.subCategory?.includes('Admit') ? 'Hall Ticket' :
+                              formData.subCategory === 'Result' ? 'Result' :
+                              (formData.subCategory || 'Post')
+                            } 
                             onChange={(e) => setFormData({ ...formData, subCategory: e.target.value })}
                           >
-                            {['Job', 'Admit Card', 'Result', 'Answer Key', 'Exam Date', 'Application'].map(opt => (
-                              <option key={opt} value={opt}>{opt}</option>
-                            ))}
+                            <option value="Post">Post</option>
+                            <option value="Hall Ticket">Hall Ticket</option>
+                            <option value="Key">Key</option>
+                            <option value="Result">Result</option>
                           </select>
                         </div>
 
@@ -1742,6 +1765,18 @@ export const JobPortal = () => {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <button 
+                    type="button"
+                    onClick={() => {
+                      const targetJob = viewJobModal;
+                      setViewJobModal(null);
+                      handleEditClick(targetJob);
+                    }} 
+                    className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Job</span>
+                  </button>
                   <button 
                     type="button"
                     onClick={() => { handleDeleteJob(viewJobModal.id); setViewJobModal(null); }} 

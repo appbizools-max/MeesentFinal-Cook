@@ -85,8 +85,21 @@ export default function RootNavigator() {
           return;
         }
 
-        if (notifId !== lastNotifiedId && notifData && notifData.title && notifData.body) {
-          lastNotifiedId = notifId;
+        const isNewDoc = notifId !== lastNotifiedId;
+        lastNotifiedId = notifId;
+
+        // Skip if not a new document
+        if (!isNewDoc) return;
+
+        // CRITICAL FIX: Ignore private user-specific notifications!
+        // Notifications with userId (profile visits, leads, applicant updates, subscription updates)
+        // are strictly private for that user and are handled by the user-specific listener below.
+        // They must NEVER be broadcast to all viewers or other app users!
+        if (notifData.userId) {
+          return;
+        }
+
+        if (notifData && notifData.title && notifData.body) {
           notificationService.sendLocalNotification(notifData.title, notifData.body, notifData);
         }
       }, (err) => {

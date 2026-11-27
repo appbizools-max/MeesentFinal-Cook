@@ -1,21 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { Layout } from '../components/layout/Layout';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, getDocs, writeBatch } from 'firebase/firestore';
 import { db } from '../services/firebase';
-import { 
-  Save, 
-  RefreshCw, 
-  ShieldCheck, 
-  Crown, 
-  Zap, 
-  Megaphone, 
-  UserCheck, 
+import {
+  Save,
+  RefreshCw,
+  ShieldCheck,
+  Crown,
+  Zap,
+  Megaphone,
+  UserCheck,
   Sparkles,
   TrendingUp,
   Award,
   Check,
   Briefcase,
-  Layers
+  Layers,
+  Loader2
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -122,6 +123,43 @@ export const PricingSettings = () => {
     }
   };
 
+  const [grantingSeeker, setGrantingSeeker] = useState(false);
+
+  const handleGrantAllFreeSeekerPass = async () => {
+    if (!window.confirm("Grant lifetime Free Seeker Pass (Urgent Hiring Access) to ALL registered users? This ensures everyone can view and apply to Urgent Hiring jobs in the mobile app without any lock popup.")) {
+      return;
+    }
+    setGrantingSeeker(true);
+    try {
+      const snap = await getDocs(collection(db, 'users'));
+      const lifetimeExpiry = new Date('2099-12-31T23:59:59.000Z');
+      const docs = snap.docs;
+      const batchSize = 400;
+      let updated = 0;
+
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const batch = writeBatch(db);
+        const chunk = docs.slice(i, i + batchSize);
+        for (const uDoc of chunk) {
+          batch.update(doc(db, 'users', uDoc.id), {
+            seekerPlanActive: true,
+            seekerPlanExpiry: lifetimeExpiry,
+            seekerPlan: 'lifetime_free',
+            seekerPlanUpdatedAt: new Date(),
+          });
+          updated++;
+        }
+        await batch.commit();
+      }
+      toast.success(`Free Seeker Access granted to all ${updated} users!`);
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to grant seeker passes: ' + err.message);
+    } finally {
+      setGrantingSeeker(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     let saved = false;
@@ -190,7 +228,7 @@ export const PricingSettings = () => {
         <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-600 transition-colors">
           <span className="text-sm font-semibold">₹</span>
         </div>
-        <input 
+        <input
           type="number"
           value={value}
           onChange={onChange}
@@ -220,7 +258,7 @@ export const PricingSettings = () => {
   return (
     <Layout title="Pricing & Plans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-        
+
         {/* Professional Header */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-7 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -245,7 +283,7 @@ export const PricingSettings = () => {
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <button 
+              <button
                 type="button"
                 onClick={fetchPricing}
                 disabled={loading || saving}
@@ -255,7 +293,7 @@ export const PricingSettings = () => {
                 <span>Reload</span>
               </button>
 
-              <button 
+              <button
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
@@ -324,12 +362,12 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="pt-2">
-                  <InputField 
-                    label="Verification Fee" 
-                    value={pricing.servicesVerification ?? pricing.verification ?? 199} 
+                  <InputField
+                    label="Verification Fee"
+                    value={pricing.servicesVerification ?? pricing.verification ?? 199}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setPricing({...pricing, servicesVerification: val, verification: val});
+                      setPricing({ ...pricing, servicesVerification: val, verification: val });
                     }}
                     badge="₹ INR"
                     helper="Charged when a service provider submits documents for KYC verification."
@@ -357,22 +395,22 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <InputField 
-                    label="Weekly Ad Rate" 
-                    value={pricing.servicesPincodeAdWeekly ?? 29} 
+                  <InputField
+                    label="Weekly Ad Rate"
+                    value={pricing.servicesPincodeAdWeekly ?? 29}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setPricing({...pricing, servicesPincodeAdWeekly: val});
+                      setPricing({ ...pricing, servicesPincodeAdWeekly: val });
                     }}
                     badge="₹ / week"
                     helper="7-day local visibility"
                   />
-                  <InputField 
-                    label="Monthly Ad Rate" 
-                    value={pricing.servicesPincodeAdMonthly ?? pricing.servicesPincodeAdPrice ?? pricing.pincodeAdPrice ?? 99} 
+                  <InputField
+                    label="Monthly Ad Rate"
+                    value={pricing.servicesPincodeAdMonthly ?? pricing.servicesPincodeAdPrice ?? pricing.pincodeAdPrice ?? 99}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setPricing({...pricing, servicesPincodeAdMonthly: val, servicesPincodeAdPrice: val, pincodeAdPrice: val});
+                      setPricing({ ...pricing, servicesPincodeAdMonthly: val, servicesPincodeAdPrice: val, pincodeAdPrice: val });
                     }}
                     badge="₹ / month"
                     helper="30-day continuous banner"
@@ -396,7 +434,7 @@ export const PricingSettings = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            
+
             {/* Candidate Verification */}
             <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
               <div className="space-y-4">
@@ -409,10 +447,10 @@ export const PricingSettings = () => {
                     <p className="text-xs text-slate-500">Genuine Badge Fee</p>
                   </div>
                 </div>
-                <InputField 
-                  label="Verification Rate" 
-                  value={pricing.jobsVerification ?? 99} 
-                  onChange={(e) => setPricing({...pricing, jobsVerification: parseInt(e.target.value) || 0})}
+                <InputField
+                  label="Verification Rate"
+                  value={pricing.jobsVerification ?? 99}
+                  onChange={(e) => setPricing({ ...pricing, jobsVerification: parseInt(e.target.value) || 0 })}
                   badge="One-time"
                   helper="Grants verified trust badge on candidate profile."
                 />
@@ -433,45 +471,60 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <InputField 
-                    label="Weekly Pass" 
-                    value={pricing.jobSeekerWeeklyPassPrice ?? 9} 
+                  <InputField
+                    label="Weekly Pass"
+                    value={pricing.jobSeekerWeeklyPassPrice ?? 9}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({
-                        ...pricing, 
+                        ...pricing,
                         jobSeekerWeeklyPassPrice: val,
                         jobSeekerPass: { ...pricing.jobSeekerPass, weekly: val }
                       });
                     }}
                     badge="7 Days"
                   />
-                  <InputField 
-                    label="Monthly Pass" 
-                    value={pricing.jobSeekerMonthlyPassPrice ?? 29} 
+                  <InputField
+                    label="Monthly Pass"
+                    value={pricing.jobSeekerMonthlyPassPrice ?? 29}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({
-                        ...pricing, 
+                        ...pricing,
                         jobSeekerMonthlyPassPrice: val,
                         jobSeekerPass: { ...pricing.jobSeekerPass, monthly: val }
                       });
                     }}
                     badge="30 Days"
                   />
-                  <InputField 
-                    label="Annual Pass" 
-                    value={pricing.jobSeekerYearlyPassPrice ?? 199} 
+                  <InputField
+                    label="Annual Pass"
+                    value={pricing.jobSeekerYearlyPassPrice ?? 199}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
                       setPricing({
-                        ...pricing, 
+                        ...pricing,
                         jobSeekerYearlyPassPrice: val,
                         jobSeekerPass: { ...pricing.jobSeekerPass, yearly: val }
                       });
                     }}
                     badge="365 Days"
                   />
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <p className="text-[11px] text-slate-500">
+                    💡 Urgent Hiring jobs in the mobile app are unlocked for all users with an active Seeker Pass.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleGrantAllFreeSeekerPass}
+                    disabled={grantingSeeker}
+                    className="w-full py-2 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 text-amber-800 border border-amber-200/80 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {grantingSeeker ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-amber-600" />}
+                    <span>Unlock Urgent Hiring for All</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -490,21 +543,21 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="space-y-3">
-                  <InputField 
-                    label="Weekly Rate" 
-                    value={pricing.jobsPincodeAdWeekly ?? 29} 
+                  <InputField
+                    label="Weekly Rate"
+                    value={pricing.jobsPincodeAdWeekly ?? 29}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setPricing({...pricing, jobsPincodeAdWeekly: val});
+                      setPricing({ ...pricing, jobsPincodeAdWeekly: val });
                     }}
                     badge="₹ / week"
                   />
-                  <InputField 
-                    label="Monthly Rate" 
-                    value={pricing.jobsPincodeAdMonthly ?? pricing.jobsPincodeAdPrice ?? 99} 
+                  <InputField
+                    label="Monthly Rate"
+                    value={pricing.jobsPincodeAdMonthly ?? pricing.jobsPincodeAdPrice ?? 99}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0;
-                      setPricing({...pricing, jobsPincodeAdMonthly: val, jobsPincodeAdPrice: val});
+                      setPricing({ ...pricing, jobsPincodeAdMonthly: val, jobsPincodeAdPrice: val });
                     }}
                     badge="₹ / month"
                   />
@@ -524,13 +577,13 @@ export const PricingSettings = () => {
                     <p className="text-xs text-slate-500">Employer 30-Day Boost</p>
                   </div>
                 </div>
-                <InputField 
-                  label="Visibility Boost Rate" 
-                  value={pricing.jobTopVisibilityPrice ?? pricing.jobsTopVisibilityPrice ?? pricing.topVisibilityPrice ?? 99} 
+                <InputField
+                  label="Visibility Boost Rate"
+                  value={pricing.jobTopVisibilityPrice ?? pricing.jobsTopVisibilityPrice ?? pricing.topVisibilityPrice ?? 99}
                   onChange={(e) => {
                     const val = parseInt(e.target.value) || 0;
                     setPricing({
-                      ...pricing, 
+                      ...pricing,
                       jobTopVisibilityPrice: val,
                       jobsTopVisibilityPrice: val,
                       topVisibilityPrice: val
@@ -558,7 +611,7 @@ export const PricingSettings = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            
+
             {/* Premium Plan (Big Plan) */}
             <div className="bg-white rounded-2xl border-2 border-blue-600/30 p-6 shadow-sm flex flex-col justify-between relative hover:border-blue-600/50 transition-colors">
               <div className="space-y-6">
@@ -578,22 +631,22 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="space-y-4">
-                  <InputField 
-                    label="Monthly Rate" 
-                    value={pricing.bigPlan.monthly} 
-                    onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, monthly: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="Monthly Rate"
+                    value={pricing.bigPlan.monthly}
+                    onChange={(e) => setPricing({ ...pricing, bigPlan: { ...pricing.bigPlan, monthly: parseInt(e.target.value) || 0 } })}
                     badge="1 Month"
                   />
-                  <InputField 
-                    label="6-Month Rate" 
-                    value={pricing.bigPlan.sixMonths} 
-                    onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, sixMonths: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="6-Month Rate"
+                    value={pricing.bigPlan.sixMonths}
+                    onChange={(e) => setPricing({ ...pricing, bigPlan: { ...pricing.bigPlan, sixMonths: parseInt(e.target.value) || 0 } })}
                     badge="6 Months"
                   />
-                  <InputField 
-                    label="Yearly Rate" 
-                    value={pricing.bigPlan.yearly} 
-                    onChange={(e) => setPricing({...pricing, bigPlan: {...pricing.bigPlan, yearly: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="Yearly Rate"
+                    value={pricing.bigPlan.yearly}
+                    onChange={(e) => setPricing({ ...pricing, bigPlan: { ...pricing.bigPlan, yearly: parseInt(e.target.value) || 0 } })}
                     badge="12 Months"
                   />
                 </div>
@@ -630,22 +683,22 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="space-y-4">
-                  <InputField 
-                    label="Monthly Rate" 
-                    value={pricing.smallPlan.monthly} 
-                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, monthly: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="Monthly Rate"
+                    value={pricing.smallPlan.monthly}
+                    onChange={(e) => setPricing({ ...pricing, smallPlan: { ...pricing.smallPlan, monthly: parseInt(e.target.value) || 0 } })}
                     badge="1 Month"
                   />
-                  <InputField 
-                    label="6-Month Rate" 
-                    value={pricing.smallPlan.sixMonths} 
-                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, sixMonths: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="6-Month Rate"
+                    value={pricing.smallPlan.sixMonths}
+                    onChange={(e) => setPricing({ ...pricing, smallPlan: { ...pricing.smallPlan, sixMonths: parseInt(e.target.value) || 0 } })}
                     badge="6 Months"
                   />
-                  <InputField 
-                    label="Yearly Rate" 
-                    value={pricing.smallPlan.yearly} 
-                    onChange={(e) => setPricing({...pricing, smallPlan: {...pricing.smallPlan, yearly: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="Yearly Rate"
+                    value={pricing.smallPlan.yearly}
+                    onChange={(e) => setPricing({ ...pricing, smallPlan: { ...pricing.smallPlan, yearly: parseInt(e.target.value) || 0 } })}
                     badge="12 Months"
                   />
                 </div>
@@ -682,10 +735,10 @@ export const PricingSettings = () => {
                 </div>
 
                 <div className="space-y-4">
-                  <InputField 
-                    label="Monthly Subscription Rate" 
-                    value={pricing.maintenancePlan?.monthly ?? 199} 
-                    onChange={(e) => setPricing({...pricing, maintenancePlan: {...pricing.maintenancePlan, monthly: parseInt(e.target.value) || 0}})}
+                  <InputField
+                    label="Monthly Subscription Rate"
+                    value={pricing.maintenancePlan?.monthly ?? 199}
+                    onChange={(e) => setPricing({ ...pricing, maintenancePlan: { ...pricing.maintenancePlan, monthly: parseInt(e.target.value) || 0 } })}
                     badge="Per Month"
                     helper="Retains verified status and keeps profile public above free listings."
                   />

@@ -42,6 +42,43 @@ const isJobGenuine = (item: any) => {
   }
 };
 
+const isGovtJob = (job: any): boolean => {
+  if (!job) return false;
+  const cat = (job.category || '').toLowerCase().trim();
+  const type = (job.jobType || job.type || job.subCategory || '').toLowerCase().trim();
+  const notice = (job.noticeType || '').toLowerCase().trim();
+  const src = (job.source || '').toLowerCase().trim();
+
+  const hasGovtCat = (
+    cat.includes('central') ||
+    cat.includes('state') ||
+    cat.includes('govt') ||
+    cat.includes('government') ||
+    cat.includes('కేంద్ర') ||
+    cat.includes('రాష్ట్ర') ||
+    cat.includes('ప్రభుత్వ') ||
+    cat.includes('केंद्र') ||
+    cat.includes('राज्य') ||
+    cat.includes('सरकार') ||
+    (!cat.includes('private') && !cat.includes('నిజీ') && (cat.includes('ಕೇಂದ್ರ') || cat.includes('ರಾಜ್ಯ') || cat.includes('ಸರ್ಕಾರ')))
+  );
+
+  const hasGovtType = (
+    type.includes('paperkey') ||
+    type.includes('paper key') ||
+    type.includes('hall ticket') ||
+    type.includes('hallticket') ||
+    type.includes('result') ||
+    notice.includes('key') ||
+    notice.includes('hall') ||
+    notice.includes('result')
+  );
+
+  const isAdminGovt = (src === 'admin' && !cat.includes('private') && !cat.includes('user'));
+
+  return hasGovtCat || hasGovtType || isAdminGovt;
+};
+
 const AP_DISTRICTS = [
   'Anantapur', 'Chittoor', 'East Godavari', 'Guntur', 'Krishna', 'Kurnool',
   'Prakasam', 'Srikakulam', 'Sri Potti Sriramulu Nellore', 'Visakhapatnam',
@@ -175,12 +212,19 @@ export default function JobsListScreen({ route, navigation }: any) {
     return inputCategory;
   }, [t]);
 
+  const initialCanonical = getCanonicalCategory(category || 'Private Jobs');
+  const isInitialGovt = initialCanonical === 'Central Govt' || initialCanonical === 'State Govt' || initialCanonical === 'All Govt';
+  const [isGovtScreen, setIsGovtScreen] = useState<boolean>(isInitialGovt);
+
   const getDisplayCategoryTitle = (cat: string) => {
     const canonical = getCanonicalCategory(cat);
     if (canonical === 'Central Govt') return t('jobs.central_govt') || 'Central Govt';
     if (canonical === 'State Govt') return t('jobs.state_govt') || 'State Govt';
+    if (canonical === 'All Govt') return 'Government Jobs';
     if (canonical === 'Private Jobs') return t('jobs.private_jobs') || 'Private Jobs';
-    if (canonical === 'All Categories' || canonical === 'All Jobs') return t('jobs_list.search_title') || 'Search Jobs';
+    if (canonical === 'All Categories' || canonical === 'All Jobs') {
+      return (isGovtScreen || canonical === 'All Govt') ? 'Government Jobs' : (t('jobs.private_jobs') || 'All Private Jobs');
+    }
     return cat;
   };
 
@@ -190,8 +234,11 @@ export default function JobsListScreen({ route, navigation }: any) {
       const canonical = getCanonicalCategory(category);
       setSelectedCategoryFilter(canonical);
 
+      const isGovt = canonical === 'Central Govt' || canonical === 'State Govt' || canonical === 'All Govt';
+      setIsGovtScreen(isGovt);
+
       // Reset type and experience filters for government categories
-      if (canonical === 'Central Govt' || canonical === 'State Govt' || canonical === 'All Govt') {
+      if (isGovt) {
         setSelectedType('All Types');
         setSelectedExperience('All Experience');
         setSelectedGovtFilter('');
@@ -199,6 +246,7 @@ export default function JobsListScreen({ route, navigation }: any) {
     } else {
       // Default to Private Jobs when no specific category given
       setSelectedCategoryFilter('Private Jobs');
+      setIsGovtScreen(false);
     }
   }, [category, t, getCanonicalCategory]);
 
@@ -249,7 +297,7 @@ export default function JobsListScreen({ route, navigation }: any) {
       )
     );
 
-    const isLocked = (clickedJob?.isUrgentHiring || isSalaryOver20k()) && !isPremium && !isJobOwner;
+    const isLocked = isSalaryOver20k() && !isPremium && !isJobOwner;
 
     if (isLocked) {
       setLockedJobData(clickedJob);
@@ -294,7 +342,21 @@ export default function JobsListScreen({ route, navigation }: any) {
 
   // Check if current category is a government job category (admin panel only)
   const isGovernmentCategory = canonicalCategory === 'Central Govt' || canonicalCategory === 'State Govt' || canonicalCategory === 'All Govt';
-  const isPrivateCategory = canonicalCategory === 'Private Jobs';
+  const isPrivateCategory = canonicalCategory === 'Private Jobs' || (!isGovernmentCategory && selectedCategoryFilter !== 'All Categories' && selectedCategoryFilter !== 'All Jobs');
+
+  // Available categories list strictly separated between Govt and Private
+  const availableCategories = React.useMemo(() => {
+    if (isGovernmentCategory) {
+      return ['All Govt', 'Central Govt', 'State Govt'];
+    }
+    return [
+      'All Categories',
+      ...JOB_CATEGORIES.filter(c => {
+        const canonical = getCanonicalCategory(c);
+        return canonical !== 'Central Govt' && canonical !== 'State Govt' && canonical !== 'All Govt' && canonical !== 'All Categories';
+      })
+    ];
+  }, [isGovernmentCategory, JOB_CATEGORIES, getCanonicalCategory]);
 
   // Modal Visibility States
   const [filterModal, setFilterModal] = useState<'' | 'location' | 'category' | 'type' | 'experience'>('');
@@ -316,7 +378,7 @@ export default function JobsListScreen({ route, navigation }: any) {
         .filter((j: any) => {
           if (j.status === 'Hidden' || j.status === 'Inactive') return false;
 
-          // 30 days expiry limit for User-posted jobs
+          // 90 days expiry limit for User-posted jobs
           if (j.source === 'User' || j.postedBy) {
             if (j.expiryDate) {
               const exp = j.expiryDate.toDate ? j.expiryDate.toDate() : new Date(j.expiryDate);
@@ -324,17 +386,14 @@ export default function JobsListScreen({ route, navigation }: any) {
             } else if (j.createdAt) {
               const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
               const diffDays = (new Date().getTime() - created.getTime()) / (1000 * 3600 * 24);
-              if (diffDays > 30) return false;
+              if (diffDays > 90) return false;
             }
           }
           return true;
         })
         .sort((a: any, b: any) => {
-          const isUserPremium = seekerPlanActive && seekerPlanExpiry && (seekerPlanExpiry.toDate ? seekerPlanExpiry.toDate() : new Date(seekerPlanExpiry)) > new Date();
-          if (isUserPremium) {
-            if (a.isUrgentHiring && !b.isUrgentHiring) return -1;
-            if (!a.isUrgentHiring && b.isUrgentHiring) return 1;
-          }
+          if (a.isUrgentHiring && !b.isUrgentHiring) return -1;
+          if (!a.isUrgentHiring && b.isUrgentHiring) return 1;
 
           const getDistrict = (loc: string) => (loc || '').split(',')[0].trim().toLowerCase();
           const aDistrict = getDistrict(a.location);
@@ -404,6 +463,17 @@ export default function JobsListScreen({ route, navigation }: any) {
   };
 
   const filteredJobs = jobs.filter(job => {
+    const isGovt = isGovtJob(job);
+
+    // Strict boundary between Government jobs and Private jobs:
+    if (isGovernmentCategory) {
+      // In Government mode, reject all private jobs
+      if (!isGovt) return false;
+    } else {
+      // In Private mode ("All Categories", "All Jobs", or any private category), reject all Government jobs
+      if (isGovt) return false;
+    }
+
     // 1. Search Query Filter
     const matchesSearch = searchQuery === '' ||
       job.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -428,56 +498,53 @@ export default function JobsListScreen({ route, navigation }: any) {
     }
 
     // 3. Category Filter
-    let matchesCategory = selectedCategoryFilter === 'All Categories' || selectedCategoryFilter === 'All Jobs';
+    let matchesCategory = false;
+    if (isGovernmentCategory) {
+      const jobCat = (job.category || '').toLowerCase().trim();
+      const filterCat = selectedCategoryFilter.toLowerCase().trim();
 
-    if (selectedGovtFilter === 'All Govt') {
-      if (job.category) {
-        const jobCat = job.category.toLowerCase().trim();
-        matchesCategory = jobCat.includes('central') || jobCat.includes('state') || jobCat.includes('govt') || jobCat.includes('government');
+      if (filterCat === 'central govt') {
+        matchesCategory = jobCat.includes('central');
+      } else if (filterCat === 'state govt') {
+        matchesCategory = jobCat.includes('state') && !jobCat.includes('central');
+      } else {
+        // 'All Govt', 'All Categories', 'All Jobs'
+        matchesCategory = true;
       }
-    } else if (job.category) {
-      const jobCategory = job.category.toLowerCase().trim();
-      const filterCategory = selectedCategoryFilter.toLowerCase().trim();
-
-      if (filterCategory === 'central govt') {
-        matchesCategory = jobCategory.includes('central');
-      } else if (filterCategory === 'state govt') {
-        matchesCategory = jobCategory.includes('state') && !jobCategory.includes('central');
-      } else if (filterCategory === 'all govt' || (isGovernmentCategory && (filterCategory === 'all categories' || filterCategory === 'all jobs'))) {
-        matchesCategory = jobCategory.includes('central') ||
-          jobCategory.includes('state') ||
-          jobCategory.includes('govt') ||
-          jobCategory.includes('government');
-      } else if (filterCategory === 'private jobs') {
-        matchesCategory = job.source === 'User' || jobCategory.includes('private') || (!jobCategory.includes('govt') && !jobCategory.includes('central') && !jobCategory.includes('state'));
-      } else if (!matchesCategory) {
+    } else {
+      // Private mode
+      if (selectedCategoryFilter === 'All Categories' || selectedCategoryFilter === 'All Jobs' || selectedCategoryFilter === 'Private Jobs') {
+        matchesCategory = true;
+      } else if (job.category) {
+        const jobCategory = job.category.toLowerCase().trim();
+        const filterCategory = selectedCategoryFilter.toLowerCase().trim();
         matchesCategory = jobCategory === filterCategory || jobCategory.includes(filterCategory);
       }
     }
 
     // 3.1. Source Filter
     let matchesSource = true;
-    if (isGovernmentCategory && matchesCategory) {
-      matchesSource = job.source === 'Admin' || job.source === 'User' || !job.source;
-    } else if (isPrivateCategory && matchesCategory) {
-      matchesSource = job.source === 'User' || job.source !== 'Admin';
+    if (isGovernmentCategory) {
+      matchesSource = true;
+    } else {
+      matchesSource = job.source === 'User' || job.source !== 'Admin' || (job.category && !isGovtJob(job));
     }
 
     // 3.2. Government Sub-Filter (Paperkey, Result, Jobs)
     let matchesGovtFilter = true;
-    if (isGovernmentCategory && selectedGovtFilter !== 'All') {
-      const jobType = (job.jobType || job.type || '').toLowerCase();
+    if (isGovernmentCategory && selectedGovtFilter !== 'All' && selectedGovtFilter !== 'All Govt' && selectedGovtFilter !== '') {
+      const jobType = (job.jobType || job.type || job.subCategory || '').toLowerCase();
       const filterType = selectedGovtFilter.toLowerCase();
       if (filterType === 'paperkey') {
         matchesGovtFilter = jobType.includes('paper') || jobType.includes('key') || jobType.includes('exam');
       } else if (filterType === 'result') {
         matchesGovtFilter = jobType.includes('result') || jobType.includes('outcome');
       } else if (filterType === 'hall ticket') {
-        matchesGovtFilter = jobType.includes('hall ticket') || jobType.includes('admit card');
-      } else if (filterType === 'jobs') {
+        matchesGovtFilter = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall');
+      } else if (filterType === 'jobs' || filterType === 'post') {
         const isPaperKey = jobType.includes('paper') || jobType.includes('key') || jobType.includes('exam');
         const isResult = jobType.includes('result') || jobType.includes('outcome');
-        const isHallTicket = jobType.includes('hall ticket') || jobType.includes('admit card');
+        const isHallTicket = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall');
         matchesGovtFilter = !isPaperKey && !isResult && !isHallTicket;
       }
     }
@@ -490,17 +557,20 @@ export default function JobsListScreen({ route, navigation }: any) {
     }
 
     // 5. Work Experience Filter - Skip for government categories
-    let matchesExperience = selectedExperience === 'All Experience';
-    if (!matchesExperience && job.experience) {
-      const expStr = job.experience.toLowerCase();
-      if (selectedExperience === 'Fresher') {
-        matchesExperience = expStr.includes('fresh') || expStr.includes('0') || expStr.includes('no');
-      } else if (selectedExperience === '1-2 Years') {
-        matchesExperience = expStr.includes('1') || expStr.includes('2');
-      } else if (selectedExperience === '2-5 Years') {
-        matchesExperience = expStr.includes('2') || expStr.includes('3') || expStr.includes('4') || expStr.includes('5');
-      } else if (selectedExperience === '5+ Years') {
-        matchesExperience = expStr.includes('5') || expStr.includes('6') || expStr.includes('7') || expStr.includes('8') || expStr.includes('9') || expStr.includes('10');
+    let matchesExperience = true;
+    if (!isGovernmentCategory) {
+      matchesExperience = selectedExperience === 'All Experience';
+      if (!matchesExperience && job.experience) {
+        const expStr = job.experience.toLowerCase();
+        if (selectedExperience === 'Fresher') {
+          matchesExperience = expStr.includes('fresh') || expStr.includes('0') || expStr.includes('no');
+        } else if (selectedExperience === '1-2 Years') {
+          matchesExperience = expStr.includes('1') || expStr.includes('2');
+        } else if (selectedExperience === '2-5 Years') {
+          matchesExperience = expStr.includes('2') || expStr.includes('3') || expStr.includes('4') || expStr.includes('5');
+        } else if (selectedExperience === '5+ Years') {
+          matchesExperience = expStr.includes('5') || expStr.includes('6') || expStr.includes('7') || expStr.includes('8') || expStr.includes('9') || expStr.includes('10');
+        }
       }
     }
 
@@ -628,49 +698,6 @@ export default function JobsListScreen({ route, navigation }: any) {
             <Text style={styles.socialMediaJobDescription}>
               {item.description}
             </Text>
-          ) : null}
-
-          {/* 5. Source Link as Hyperlink */}
-          {sourceLink ? (
-            <TouchableOpacity
-              activeOpacity={0.7}
-              style={styles.sourceTextContainer}
-              onPress={() => {
-                let urlToOpen = sourceLink.trim();
-                if (!urlToOpen.startsWith('http://') && !urlToOpen.startsWith('https://')) {
-                  urlToOpen = `https://${urlToOpen}`;
-                }
-                Linking.openURL(urlToOpen).catch(() => {
-                  Alert.alert('Link Error', 'Unable to open source link in browser.');
-                });
-              }}
-              accessibilityRole="link"
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Ionicons name="link" size={15} color="#0035a0" />
-                  <Text style={styles.sourceTextLabel}>Source Link:</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-                  <Text
-                    style={styles.sourceHyperlink}
-                    numberOfLines={2}
-                    onPress={() => {
-                      let urlToOpen = sourceLink.trim();
-                      if (!urlToOpen.startsWith('http://') && !urlToOpen.startsWith('https://')) {
-                        urlToOpen = `https://${urlToOpen}`;
-                      }
-                      Linking.openURL(urlToOpen).catch(() => {
-                        Alert.alert('Link Error', 'Unable to open source link in browser.');
-                      });
-                    }}
-                  >
-                    {sourceLink}
-                  </Text>
-                  <Ionicons name="open-outline" size={13} color="#0035a0" style={{ marginLeft: 4 }} />
-                </View>
-              </View>
-            </TouchableOpacity>
           ) : null}
         </View>
         {showAdAfter && <AdMobJobCard />}
@@ -822,8 +849,8 @@ export default function JobsListScreen({ route, navigation }: any) {
   };
 
   const clearFilters = () => {
-    setSelectedLocation(userCity || 'All Locations');
-    setSelectedCategoryFilter('All Categories');
+    setSelectedLocation('All Locations');
+    setSelectedCategoryFilter(isGovernmentCategory ? 'All Govt' : 'All Categories');
     setSelectedType('All Types');
     setSelectedExperience('All Experience');
     setSelectedGovtFilter('All');
@@ -1111,16 +1138,40 @@ export default function JobsListScreen({ route, navigation }: any) {
                   </Text>
                 </View>
               </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => {
-                  setFilterModal('');
-                  setSelectedState(null);
-                  setSearchDistrictQuery('');
-                }}
-              >
-                <Ionicons name="close" size={18} color="#64748b" />
-              </TouchableOpacity>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <TouchableOpacity
+                  style={styles.modalClearBtn}
+                  onPress={() => {
+                    if (filterModal === 'location') {
+                      setSelectedLocation('All Locations');
+                      setSelectedState(null);
+                      setSearchDistrictQuery('');
+                    } else if (filterModal === 'category') {
+                      setSelectedCategoryFilter(isGovernmentCategory ? 'All Govt' : 'All Categories');
+                    } else if (filterModal === 'type') {
+                      setSelectedType('All Types');
+                    } else if (filterModal === 'experience') {
+                      setSelectedExperience('All Experience');
+                    }
+                    setFilterModal('');
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons name="refresh-outline" size={14} color="#64748b" style={{ marginRight: 2 }} />
+                  <Text style={styles.modalClearBtnText}>Clear</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.modalCloseBtn}
+                  onPress={() => {
+                    setFilterModal('');
+                    setSelectedState(null);
+                    setSearchDistrictQuery('');
+                  }}
+                >
+                  <Ionicons name="close" size={18} color="#64748b" />
+                </TouchableOpacity>
+              </View>
             </View>
 
             <View style={styles.modalHeaderDivider} />
@@ -1216,7 +1267,7 @@ export default function JobsListScreen({ route, navigation }: any) {
                 <FlatList
                   data={
                     filterModal === 'location' ? (selectedState === 'Andhra Pradesh' ? AP_DISTRICTS : TELANGANA_DISTRICTS).filter(loc => loc.toLowerCase().includes((searchDistrictQuery || '').toLowerCase())) :
-                      filterModal === 'category' ? JOB_CATEGORIES :
+                      filterModal === 'category' ? availableCategories :
                         filterModal === 'type' ? JOB_TYPES : EXPERIENCE_RANGES
                   }
                   keyExtractor={(item) => item}
@@ -1742,6 +1793,19 @@ const styles = StyleSheet.create({
   modalTitle: { fontSize: 16, fontWeight: '900', color: '#0f172a', letterSpacing: -0.2 },
   modalSubtitle: { fontSize: 11, color: '#64748b', fontWeight: '500', marginTop: 1 },
   modalCloseBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  modalClearBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  modalClearBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748b',
+  },
   modalBackBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   modalHeaderDivider: { height: 1, backgroundColor: '#f1f5f9', marginBottom: 14, marginHorizontal: -4 },
   modalSearchContainer: {
