@@ -661,7 +661,9 @@ export default function ServicesHomeScreen({ navigation }: any) {
                 }}
                 style={styles.bannerCarousel}
               >
-                {topBanners.map((banner: any, index) => (
+                {topBanners.map((banner: any, index) => {
+                  const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                  return (
                   <View key={banner.id || index} style={styles.bannerSlide}>
                     <Image
                       source={{ uri: banner.imageUrl || banner.image || banner.url || banner.imageURL || '' }}
@@ -687,8 +689,19 @@ export default function ServicesHomeScreen({ navigation }: any) {
                         ) : null}
                       </View>
                     )}
+                    {bannerPhone ? (
+                      <TouchableOpacity
+                        style={styles.bannerCallBtn}
+                        activeOpacity={0.85}
+                        onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                      >
+                        <Ionicons name="call" size={12} color="#ffffff" />
+                        <Text style={styles.bannerCallBtnText}>Call</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
-                ))}
+                  );
+                })}
               </ScrollView>
               {/* Dot indicators */}
               {topBanners.length > 1 && (
@@ -736,11 +749,15 @@ export default function ServicesHomeScreen({ navigation }: any) {
                   }}
                 >
                   <View style={styles.catIconContainer}>
-                    <Image
-                      source={{ uri: cat.icon8 }}
-                      style={{ width: 32, height: 32 }}
-                      resizeMode="contain"
-                    />
+                    {(cat.icon8 || cat.imageUrl) ? (
+                      <Image
+                        source={{ uri: cat.icon8 || cat.imageUrl }}
+                        style={{ width: 32, height: 32 }}
+                        resizeMode="contain"
+                      />
+                    ) : (
+                      <Ionicons name="apps" size={26} color="#0035a0" />
+                    )}
                   </View>
                   <Text numberOfLines={1} style={styles.catLabel}>
                     {cat.name}
@@ -759,12 +776,14 @@ export default function ServicesHomeScreen({ navigation }: any) {
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
                 onMomentumScrollEnd={(e) => {
-                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 12));
+                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 40));
                   setActivePromoIndex(index);
                 }}
                 style={styles.bannerCarousel}
               >
-                {promoBannersToDisplay.map((banner: any, index) => (
+                {promoBannersToDisplay.map((banner: any, index) => {
+                  const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                  return (
                   <View key={banner.id || index} style={styles.bannerSlide}>
                     <Image
                       source={{ uri: banner.imageUrl || banner.image || banner.url || banner.imageURL || '' }}
@@ -789,8 +808,19 @@ export default function ServicesHomeScreen({ navigation }: any) {
                         ) : null}
                       </View>
                     )}
+                    {bannerPhone ? (
+                      <TouchableOpacity
+                        style={styles.bannerCallBtn}
+                        activeOpacity={0.85}
+                        onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                      >
+                        <Ionicons name="call" size={12} color="#ffffff" />
+                        <Text style={styles.bannerCallBtnText}>Call</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
-                ))}
+                  );
+                })}
               </ScrollView>
             ) : (
               <TouchableOpacity style={styles.promoBanner}>
@@ -1265,9 +1295,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingHorizontal: 2,
   },
-  bannerContainer: { marginHorizontal: 6, marginBottom: 30, borderRadius: 20, overflow: 'hidden', position: 'relative' },
-  bannerCarousel: { height: 190 },
-  bannerSlide: { width: width - 12, height: 190, position: 'relative' },
+  bannerContainer: { marginHorizontal: 20, marginBottom: 30, borderRadius: 24, overflow: 'hidden', position: 'relative' },
+  bannerCarousel: { height: 180 },
+  bannerSlide: { width: width - 40, height: 180, position: 'relative' },
   bannerImage: { width: '100%', height: '100%' },
   bannerOverlay: { position: 'absolute', bottom: 12, left: 12, right: 12, alignItems: 'flex-start' },
   bannerTitleBox: { backgroundColor: '#2563eb', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, maxWidth: '90%' },
@@ -1288,10 +1318,34 @@ const styles = StyleSheet.create({
   dotRow: {
     position: 'absolute',
     bottom: 8,
-    right: 12,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     gap: 4,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerCallBtn: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#16a34a',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    gap: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  bannerCallBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
   },
   dot: { height: 6, borderRadius: 3 },
   dotActive: { width: 16, backgroundColor: 'white' },

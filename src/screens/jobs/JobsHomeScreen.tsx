@@ -31,6 +31,7 @@ import JobsSidebar from '../../components/JobsSidebar';
 import GradientHeader from '../../components/GradientHeader';
 import PremiumLockModal from '../../components/PremiumLockModal';
 import AdMobJobCard from '../../components/ads/AdMobJobCard';
+import CachedPosterImage, { prefetchImages } from '../../components/CachedPosterImage';
 
 const { width } = Dimensions.get('window');
 
@@ -47,6 +48,10 @@ const isJobGenuine = (item: any) => {
     return true;
   }
 };
+
+let sessionHomeShowingAllLocations = false;
+let sessionHomeVisibleCount = 15;
+let sessionHomeVisibleInterviewCount = 6;
 
 const JobsHomeScreen = ({ navigation }: any) => {
   const { t, i18n } = useTranslation();
@@ -67,6 +72,12 @@ const JobsHomeScreen = ({ navigation }: any) => {
   const [seekerPlanExpiry, setSeekerPlanExpiry] = useState<any>(null);
   const [lockModalVisible, setLockModalVisible] = useState(false);
   const [lockedJobData, setLockedJobData] = useState<any>(null);
+
+  // Pagination & All Locations Expansion State
+  const [allLocationJobs, setAllLocationJobs] = useState<any[]>([]);
+  const [showingAllLocations, setShowingAllLocations] = useState(sessionHomeShowingAllLocations);
+  const [visibleCount, setVisibleCount] = useState(sessionHomeVisibleCount);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const handleJobPress = (clickedJob: any) => {
     const isPremium = seekerPlanActive && seekerPlanExpiry && (seekerPlanExpiry.toDate ? seekerPlanExpiry.toDate() : new Date(seekerPlanExpiry)) > new Date();
@@ -187,6 +198,42 @@ const JobsHomeScreen = ({ navigation }: any) => {
   const [selectedModalPincode, setSelectedModalPincode] = useState<string | null>(null);
   const [savingPincode, setSavingPincode] = useState(false);
 
+  // Recent Notifications toggle (Jobs vs Interviews)
+  const [homeRecentTab, setHomeRecentTab] = useState<'jobs' | 'interviews'>('jobs');
+  const [interviews, setInterviews] = useState<any[]>([]);
+  const [visibleInterviewCount, setVisibleInterviewCount] = useState(sessionHomeVisibleInterviewCount);
+  const [selectedInterview, setSelectedInterview] = useState<any>(null);
+
+  useEffect(() => {
+    const qInt = query(collection(db, 'interviews'));
+    const unsubInt = onSnapshot(qInt, (snapshot) => {
+      const now = new Date();
+      const raw = snapshot.docs
+        .map((d: any) => ({ id: d.id, ...d.data() }))
+        .filter((item: any) => {
+          if (item.status !== 'Approved' || !item.imageUrl) return false;
+          if (item.expiryDate) {
+            const exp = item.expiryDate.toDate ? item.expiryDate.toDate() : new Date(item.expiryDate);
+            if (!isNaN(exp.getTime()) && exp < now) return false;
+          }
+          return true;
+        });
+
+      const sorted = raw.sort((a: any, b: any) => {
+        const aLoc = (userPincode && a.pincode === userPincode) || (userCity && (a.location || a.district || '').toLowerCase().includes(userCity.toLowerCase()));
+        const bLoc = (userPincode && b.pincode === userPincode) || (userCity && (b.location || b.district || '').toLowerCase().includes(userCity.toLowerCase()));
+        if (aLoc && !bLoc) return -1;
+        if (!aLoc && bLoc) return 1;
+        const da = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
+        const dbTime = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
+        return dbTime - da;
+      });
+      setInterviews(sorted);
+      prefetchImages(sorted.slice(0, 10).map((i: any) => i.imageUrl));
+    }, () => {});
+    return () => unsubInt();
+  }, [userCity, userPincode]);
+
   useEffect(() => {
     if (!modalPincodeQuery) {
       setModalPincodeSuggestions([]);
@@ -231,20 +278,21 @@ const JobsHomeScreen = ({ navigation }: any) => {
         ...doc.data()
       }));
 
-      // Filter active ones and apply 30-day visibility/expiry rule
+      // Filter active ones and apply expiry check to ALL jobs (including Govt jobs)
+      const now = new Date();
       const activeJobs = allJobs.filter((j: any) => {
         if (j.status !== 'Active') return false;
 
-        // 90 days expiry limit for User-posted jobs
-        if (j.source === 'User' || j.postedBy) {
-          if (j.expiryDate) {
-            const exp = j.expiryDate.toDate ? j.expiryDate.toDate() : new Date(j.expiryDate);
-            if (exp < new Date()) return false;
-          } else if (j.createdAt) {
-            const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
-            const diffDays = (new Date().getTime() - created.getTime()) / (1000 * 3600 * 24);
-            if (diffDays > 90) return false;
-          }
+        // Check expiryDate or lastDate for all jobs (Govt & Private)
+        const rawExp = j.expiryDate || j.lastDate;
+        if (rawExp) {
+          const exp = rawExp.toDate ? rawExp.toDate() : new Date(typeof rawExp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawExp.trim()) ? `${rawExp.trim()}T23:59:59` : rawExp);
+          if (!isNaN(exp.getTime()) && exp < now) return false;
+        } else if ((j.source === 'User' || j.postedBy) && j.createdAt) {
+          // 60 days fallback expiry limit for User-posted jobs without explicit expiryDate
+          const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
+          const diffDays = (now.getTime() - created.getTime()) / (1000 * 3600 * 24);
+          if (diffDays > 60) return false;
         }
         return true;
       });
@@ -325,9 +373,23 @@ const JobsHomeScreen = ({ navigation }: any) => {
       const localUrgent = urgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
       const localNonUrgent = nonUrgentPrivate.filter(j => isJobInUserArea(j) || (currentUserId && j.postedBy === currentUserId));
 
-      const finalPrivateList = [...localUrgent, ...localNonUrgent];
+      const finalLocalPrivateList = [...localUrgent, ...localNonUrgent];
 
-      const privateList = finalPrivateList.slice(0, 15);
+      // Non-local private jobs (jobs outside the user's district/pincode)
+      const otherUrgent = urgentPrivate.filter(j => !isJobInUserArea(j) && (!currentUserId || j.postedBy !== currentUserId));
+      const otherNonUrgent = nonUrgentPrivate.filter(j => !isJobInUserArea(j) && (!currentUserId || j.postedBy !== currentUserId));
+      const finalOtherPrivateList = [...otherUrgent, ...otherNonUrgent];
+
+      // Full combined list: local first, then all other locations
+      const combinedAllLocations = [...finalLocalPrivateList, ...finalOtherPrivateList];
+
+      // Initial feed: location-based jobs first (unless user already clicked Load More to show all locations)
+      const initialPool = !sessionHomeShowingAllLocations && (userCity || userPincodeStr) && finalLocalPrivateList.length > 0
+        ? finalLocalPrivateList
+        : combinedAllLocations;
+
+      setAllLocationJobs(combinedAllLocations);
+      setJobs(initialPool);
 
       const govtList = sortedJobs.filter((j: any) => {
         const cat = (j.category || '').toLowerCase();
@@ -335,7 +397,6 @@ const JobsHomeScreen = ({ navigation }: any) => {
         return isGovt;
       }).slice(0, 10);
 
-      setJobs(privateList);
       setGovtJobs(govtList);
       setLoading(false);
       setRefreshing(false);
@@ -539,11 +600,51 @@ const JobsHomeScreen = ({ navigation }: any) => {
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
+    sessionHomeShowingAllLocations = false;
+    sessionHomeVisibleCount = 15;
+    sessionHomeVisibleInterviewCount = 6;
+    setShowingAllLocations(false);
+    setVisibleCount(15);
+    setVisibleInterviewCount(6);
     fetchJobs();
     setTimeout(() => {
       setRefreshing(false);
     }, 600);
   }, [fetchJobs]);
+
+  const handleLoadMoreJobs = () => {
+    setLoadingMore(true);
+    setTimeout(() => {
+      if (!showingAllLocations) {
+        // If currently viewing only local jobs and there are more jobs across all locations
+        if (visibleCount < jobs.length) {
+          setVisibleCount(prev => {
+            const next = prev + 15;
+            sessionHomeVisibleCount = next;
+            return next;
+          });
+        } else {
+          // Switch to showing all locations regardless of user location
+          sessionHomeShowingAllLocations = true;
+          setShowingAllLocations(true);
+          setJobs(allLocationJobs);
+          setVisibleCount(prev => {
+            const next = prev + 15;
+            sessionHomeVisibleCount = next;
+            return next;
+          });
+        }
+      } else {
+        // Increment visible count across all locations
+        setVisibleCount(prev => {
+          const next = prev + 15;
+          sessionHomeVisibleCount = next;
+          return next;
+        });
+      }
+      setLoadingMore(false);
+    }, 400);
+  };
 
   const getStatusBadge = (status: string) => {
     if (status === 'Expired') return { label: t('jobs_list.closed'), color: '#EF4444' };
@@ -569,13 +670,38 @@ const JobsHomeScreen = ({ navigation }: any) => {
             />
           }
         >
-          {/* Premium Header Greeting & Search Section */}
+          {/* Premium Header Greeting Section */}
           <View style={styles.headerContainerBlock}>
-            {/* Top Row: Menu Toggle & Profile Avatar */}
+            {/* Top Row: Menu Toggle, Greeting Beside Nav, & Profile Avatar */}
             <View style={styles.headerTopRow}>
               <TouchableOpacity style={styles.menuArrowCircle} onPress={() => setSidebarVisible(true)} activeOpacity={0.7}>
                 <Ionicons name="menu" size={24} color="#1e293b" />
               </TouchableOpacity>
+
+              <View style={styles.headerGreetingBlock}>
+                <Text style={styles.welcomeText} numberOfLines={1}>
+                  {t('home.hello')}, {profileName} <Text style={{ fontSize: 12 }}>👋</Text>
+                </Text>
+                {(() => {
+                  const currentText = fullText.slice(0, typedLength);
+                  if (currentText.length <= prefix.length) {
+                    return (
+                      <Text style={styles.headerTitle} numberOfLines={1}>
+                        {currentText}
+                      </Text>
+                    );
+                  } else {
+                    const prefixPart = currentText.slice(0, prefix.length + 1);
+                    const suffixPart = currentText.slice(prefix.length + 1);
+                    return (
+                      <Text style={styles.headerTitle} numberOfLines={1}>
+                        {prefixPart}
+                        <Text style={styles.highlightText}>{suffixPart}</Text>
+                      </Text>
+                    );
+                  }
+                })()}
+              </View>
 
               <TouchableOpacity
                 style={styles.profileAvatarCircle}
@@ -594,42 +720,6 @@ const JobsHomeScreen = ({ navigation }: any) => {
                 <View style={styles.profileActiveDot} />
               </TouchableOpacity>
             </View>
-
-            {/* Greeting & Subtitle */}
-            <View style={styles.headerGreetingBlock}>
-              <Text style={styles.welcomeText}>
-                {t('home.hello')}, {profileName} <Text style={{ fontSize: 13 }}>👋</Text>
-              </Text>
-              {(() => {
-                const currentText = fullText.slice(0, typedLength);
-                if (currentText.length <= prefix.length) {
-                  return (
-                    <Text style={styles.headerTitle}>
-                      {currentText}
-                    </Text>
-                  );
-                } else {
-                  const prefixPart = currentText.slice(0, prefix.length + 1);
-                  const suffixPart = currentText.slice(prefix.length + 1);
-                  return (
-                    <Text style={styles.headerTitle}>
-                      {prefixPart}
-                      <Text style={styles.highlightText}>{suffixPart}</Text>
-                    </Text>
-                  );
-                }
-              })()}
-            </View>
-
-            {/* Premium Job Search Bar Mock Button */}
-            <TouchableOpacity
-              style={styles.mockSearchBar}
-              activeOpacity={0.9}
-              onPress={() => navigation.navigate('Jobs', { category: 'Private Jobs' })}
-            >
-              <Ionicons name="search-outline" size={18} color="#0035a0" style={{ marginRight: 10 }} />
-              <Text style={styles.mockSearchText}>Search jobs, skills, or companies...</Text>
-            </TouchableOpacity>
           </View>
 
           <Animated.View style={{ opacity: contentFadeAnim, transform: [{ translateY: contentSlideAnim }] }}>
@@ -647,7 +737,9 @@ const JobsHomeScreen = ({ navigation }: any) => {
                   }}
                   style={styles.bannerCarousel}
                 >
-                  {mergedBanners.map((banner: any, index) => (
+                  {mergedBanners.map((banner: any, index) => {
+                    const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                    return (
                     <View key={banner.id || index} style={styles.bannerSlide}>
                       <Image
                         source={{ uri: banner.imageUrl || banner.image || banner.url || banner.imageURL || '' }}
@@ -672,8 +764,19 @@ const JobsHomeScreen = ({ navigation }: any) => {
                           ) : null}
                         </View>
                       )}
+                      {bannerPhone ? (
+                        <TouchableOpacity
+                          style={styles.bannerCallBtn}
+                          activeOpacity={0.85}
+                          onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                        >
+                          <Ionicons name="call" size={12} color="#ffffff" />
+                          <Text style={styles.bannerCallBtnText}>Call</Text>
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
-                  ))}
+                    );
+                  })}
                 </ScrollView>
               ) : (
                 <LinearGradient
@@ -755,7 +858,11 @@ const JobsHomeScreen = ({ navigation }: any) => {
             </View>
 
             {/* Post a Job Section */}
-            <View style={styles.postJobWrapper}>
+            <TouchableOpacity
+              style={styles.postJobWrapper}
+              activeOpacity={0.9}
+              onPress={() => navigation.navigate('PostJob')}
+            >
               <LinearGradient
                 colors={['#0035a0', '#0f52ba']}
                 start={{ x: 0, y: 0 }}
@@ -775,16 +882,12 @@ const JobsHomeScreen = ({ navigation }: any) => {
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.premiumPostJobBtn}
-                  activeOpacity={0.85}
-                  onPress={() => navigation.navigate('PostJob')}
-                >
+                <View style={styles.premiumPostJobBtn}>
                   <Text style={styles.premiumPostJobBtnText}>{t('jobs.post_job_btn')}</Text>
                   <Ionicons name="arrow-forward" size={16} color="#0035a0" />
-                </TouchableOpacity>
+                </View>
               </LinearGradient>
-            </View>
+            </TouchableOpacity>
 
             {/* Dynamic Promo Banner Area (Jobs Promo) */}
             {promoBanners.length > 0 && (
@@ -800,7 +903,9 @@ const JobsHomeScreen = ({ navigation }: any) => {
                   }}
                   style={styles.bannerCarousel}
                 >
-                  {promoBanners.map((banner: any, index) => (
+                  {promoBanners.map((banner: any, index) => {
+                    const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                    return (
                     <View key={banner.id || index} style={styles.bannerSlide}>
                       <Image
                         source={{ uri: banner.imageUrl }}
@@ -814,8 +919,19 @@ const JobsHomeScreen = ({ navigation }: any) => {
                           </View>
                         </View>
                       )}
+                      {bannerPhone ? (
+                        <TouchableOpacity
+                          style={styles.bannerCallBtn}
+                          activeOpacity={0.85}
+                          onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                        >
+                          <Ionicons name="call" size={12} color="#ffffff" />
+                          <Text style={styles.bannerCallBtnText}>Call</Text>
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
-                  ))}
+                    );
+                  })}
                 </ScrollView>
               </View>
             )}
@@ -831,12 +947,104 @@ const JobsHomeScreen = ({ navigation }: any) => {
                     </Text>
                   ) : null}
                 </View>
-                <TouchableOpacity onPress={() => navigation.navigate('Jobs', { category: 'Private Jobs' })}>
+                <TouchableOpacity onPress={() => navigation.navigate(homeRecentTab === 'interviews' ? 'Interviews' : 'Jobs', homeRecentTab === 'jobs' ? { category: 'Private Jobs' } : undefined)}>
                   <Text style={styles.viewAllText}>{t('home.view_all')}</Text>
                 </TouchableOpacity>
               </View>
 
-              {loading && !refreshing ? (
+              {/* Jobs / Interviews Toggle */}
+              <View style={styles.recentToggleBar}>
+                <TouchableOpacity
+                  style={[styles.recentToggleBtn, homeRecentTab === 'jobs' && styles.recentToggleBtnActive]}
+                  onPress={() => setHomeRecentTab('jobs')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="briefcase-outline" size={14} color={homeRecentTab === 'jobs' ? '#ffffff' : '#475569'} />
+                  <Text style={[styles.recentToggleText, homeRecentTab === 'jobs' && styles.recentToggleTextActive]}>Jobs</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.recentToggleBtn, homeRecentTab === 'interviews' && styles.recentToggleBtnActive]}
+                  onPress={() => setHomeRecentTab('interviews')}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="images-outline" size={14} color={homeRecentTab === 'interviews' ? '#ffffff' : '#475569'} />
+                  <Text style={[styles.recentToggleText, homeRecentTab === 'interviews' && styles.recentToggleTextActive]}>Interviews</Text>
+                </TouchableOpacity>
+              </View>
+
+              {homeRecentTab === 'interviews' ? (
+                interviews.length === 0 ? (
+                  <View style={styles.emptyState}>
+                    <Ionicons name="images-outline" size={50} color="#CBD5E1" />
+                    <Text style={styles.emptyStateText}>No approved interviews posted yet</Text>
+                  </View>
+                ) : (
+                  <>
+                    {interviews.slice(0, visibleInterviewCount).map((item: any, index: number) => {
+                      const hasCall = Boolean(item.contactNumber && item.contactNumber.trim());
+                      const hasWa = Boolean(item.whatsappNumber && item.whatsappNumber.trim());
+                      const showAdAfter = (index + 1) % 3 === 0;
+                      return (
+                        <View key={item.id || index} style={{ marginBottom: 14 }}>
+                          <TouchableOpacity
+                            activeOpacity={0.92}
+                            style={styles.interviewCard}
+                            onPress={() => setSelectedInterview(item)}
+                          >
+                            <CachedPosterImage uri={item.imageUrl} style={styles.interviewImage} resizeMode="cover" />
+                            {(hasCall || hasWa) && (
+                              <View style={styles.interviewFloatingActions}>
+                                {hasCall && (
+                                  <TouchableOpacity
+                                    style={[styles.interviewIconBtn, { backgroundColor: '#2563eb' }]}
+                                    onPress={() => Linking.openURL(`tel:${item.contactNumber.replace(/\D/g, '')}`)}
+                                    activeOpacity={0.85}
+                                  >
+                                    <Ionicons name="call" size={16} color="#ffffff" />
+                                  </TouchableOpacity>
+                                )}
+                                {hasWa && (
+                                  <TouchableOpacity
+                                    style={[styles.interviewIconBtn, { backgroundColor: '#16a34a' }]}
+                                    onPress={() => {
+                                      const clean = item.whatsappNumber.replace(/\D/g, '');
+                                      const phone = clean.length === 10 ? `91${clean}` : clean;
+                                      Linking.openURL(`whatsapp://send?phone=${phone}`);
+                                    }}
+                                    activeOpacity={0.85}
+                                  >
+                                    <Ionicons name="logo-whatsapp" size={17} color="#ffffff" />
+                                  </TouchableOpacity>
+                                )}
+                              </View>
+                            )}
+                          </TouchableOpacity>
+                          {showAdAfter && (
+                            <View style={{ marginTop: 12 }}>
+                              <AdMobJobCard />
+                            </View>
+                          )}
+                        </View>
+                      );
+                    })}
+
+                    {visibleInterviewCount < interviews.length && (
+                      <TouchableOpacity
+                        style={styles.loadMoreJobsBtn}
+                        onPress={() => setVisibleInterviewCount(prev => {
+                          const next = prev + 6;
+                          sessionHomeVisibleInterviewCount = next;
+                          return next;
+                        })}
+                        activeOpacity={0.8}
+                      >
+                        <Ionicons name="chevron-down" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
+                        <Text style={styles.loadMoreJobsText}>Load More Interviews</Text>
+                      </TouchableOpacity>
+                    )}
+                  </>
+                )
+              ) : loading && !refreshing ? (
                 <ActivityIndicator size="large" color="#0035a0" style={{ marginTop: 20 }} />
               ) : jobs.length === 0 ? (
                 <View style={styles.emptyState}>
@@ -844,150 +1052,171 @@ const JobsHomeScreen = ({ navigation }: any) => {
                   <Text style={styles.emptyStateText}>{t('home.no_jobs')}</Text>
                 </View>
               ) : (
-                jobs.map((job, index) => {
-                  const badge = getStatusBadge(job.status);
-                  const showAdAfter = (index + 1) % 4 === 0;
-                  return (
-                    <View key={job.id || index}>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        style={[
-                          styles.premiumCard,
-                          job.status === 'Expired' && { opacity: 0.6 },
-                          job.isTopVisibility && { borderColor: '#bfdbfe', backgroundColor: '#fafcff' }
-                        ]}
-                        onPress={() => handleJobPress(job)}
-                      >
-                      {/* Top visibility status indicator */}
-                      {job.isTopVisibility && (
-                        <View style={styles.topVisIndicator}>
-                          <Ionicons name="sparkles" size={10} color="#3b82f6" />
-                          <Text style={styles.topVisText}>FEATURED JOB</Text>
-                        </View>
-                      )}
+                <>
+                  {jobs.slice(0, visibleCount).map((job, index) => {
+                    const badge = getStatusBadge(job.status);
+                    const showAdAfter = (index + 1) % 4 === 0;
+                    return (
+                      <View key={job.id || index}>
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          style={[
+                            styles.premiumCard,
+                            job.status === 'Expired' && { opacity: 0.6 },
+                            job.isTopVisibility && { borderColor: '#bfdbfe', backgroundColor: '#fafcff' }
+                          ]}
+                          onPress={() => handleJobPress(job)}
+                        >
+                        {/* Top visibility status indicator */}
+                        {job.isTopVisibility && (
+                          <View style={styles.topVisIndicator}>
+                            <Ionicons name="sparkles" size={10} color="#3b82f6" />
+                            <Text style={styles.topVisText}>FEATURED JOB</Text>
+                          </View>
+                        )}
 
-                      <View style={styles.cardMain}>
-                        {/* Company Logo Inner Block */}
-                        <View style={styles.cardLogoContainer}>
-                          <View style={[styles.cardLogoInner, job.isTopVisibility && { borderColor: '#bfdbfe' }]}>
-                            {job.imageUrl ? (
-                              <Image source={{ uri: job.imageUrl }} style={styles.fullImage} resizeMode="cover" />
-                            ) : (
-                              <MaterialCommunityIcons name="briefcase-variant-outline" size={24} color="#3b82f6" />
+                        <View style={styles.cardMain}>
+                          {/* Company Logo Inner Block */}
+                          <View style={styles.cardLogoContainer}>
+                            <View style={[styles.cardLogoInner, job.isTopVisibility && { borderColor: '#bfdbfe' }]}>
+                              {job.imageUrl ? (
+                                <Image source={{ uri: job.imageUrl }} style={styles.fullImage} resizeMode="cover" />
+                              ) : (
+                                <MaterialCommunityIcons name="briefcase-variant-outline" size={24} color="#3b82f6" />
+                              )}
+                            </View>
+                            {(isJobGenuine(job) || job.isVerified) && (
+                              <View style={styles.cardVerifiedBadge}>
+                                <Ionicons name="checkmark-sharp" size={10} color="white" />
+                              </View>
                             )}
                           </View>
-                          {(isJobGenuine(job) || job.isVerified) && (
-                            <View style={styles.cardVerifiedBadge}>
-                              <Ionicons name="checkmark-sharp" size={10} color="white" />
-                            </View>
-                          )}
-                        </View>
 
-                        <View style={styles.cardInfo}>
-                          {/* Title and badges row */}
-                          <View style={styles.cardTitleRow}>
-                            <View style={{ flex: 1, marginRight: 6 }}>
-                              <Text style={styles.cardTitle} numberOfLines={1}>
-                                {job.title}
-                              </Text>
-                              <View style={styles.cardCompanyRow}>
-                                <Text style={styles.cardCompany} numberOfLines={1}>
-                                  {job.company || 'Private Recruiter'}
+                          <View style={styles.cardInfo}>
+                            {/* Title and badges row */}
+                            <View style={styles.cardTitleRow}>
+                              <View style={{ flex: 1, marginRight: 6 }}>
+                                <Text style={styles.cardTitle} numberOfLines={1}>
+                                  {job.title}
                                 </Text>
-                                {(isJobGenuine(job) || job.isVerified) && (
-                                  <View style={styles.verifiedTextBadge}>
-                                    <Ionicons name="shield-checkmark" size={11} color="#10b981" />
-                                    <Text style={styles.verifiedTextBadgeText}>VERIFIED</Text>
+                                <View style={styles.cardCompanyRow}>
+                                  <Text style={styles.cardCompany} numberOfLines={1}>
+                                    {job.company || 'Private Recruiter'}
+                                  </Text>
+                                  {(isJobGenuine(job) || job.isVerified) && (
+                                    <View style={styles.verifiedTextBadge}>
+                                      <Ionicons name="shield-checkmark" size={11} color="#10b981" />
+                                      <Text style={styles.verifiedTextBadgeText}>VERIFIED</Text>
+                                    </View>
+                                  )}
+                                </View>
+                              </View>
+
+                              <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                                <View style={[styles.cardTypeChip, { backgroundColor: '#eff6ff' }]}>
+                                  <Text style={[styles.cardTypeChipText, { color: '#2563eb' }]}>
+                                    {job.jobType || job.type || 'Full Time'}
+                                  </Text>
+                                </View>
+                                {job.isUrgentHiring && (
+                                  <View style={styles.urgentHiringTag}>
+                                    <Ionicons name="flash" size={8} color="#d97706" />
+                                    <Text style={styles.urgentHiringTagText}>URGENT</Text>
                                   </View>
                                 )}
                               </View>
                             </View>
 
-                            <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                              <View style={[styles.cardTypeChip, { backgroundColor: '#eff6ff' }]}>
-                                <Text style={[styles.cardTypeChipText, { color: '#2563eb' }]}>
-                                  {job.jobType || job.type || 'Full Time'}
+                            {/* Meta items bar */}
+                            <View style={styles.cardMetaRow}>
+                              <View style={[styles.cardMetaItem, { flexShrink: 1, maxWidth: '50%' }]}>
+                                <Ionicons name="location" size={12} color="#3b82f6" />
+                                <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
+                                  {job.constituency
+                                    ? `${job.constituency}, ${job.district || job.location?.split(',')[0]}`
+                                    : job.location?.split(',')[0]}
                                 </Text>
                               </View>
-                              {job.isUrgentHiring && (
-                                <View style={styles.urgentHiringTag}>
-                                  <Ionicons name="flash" size={8} color="#d97706" />
-                                  <Text style={styles.urgentHiringTagText}>URGENT</Text>
-                                </View>
-                              )}
+                              <View style={styles.cardMetaDivider} />
+                              <View style={styles.cardMetaItem}>
+                                <Ionicons name="briefcase" size={12} color="#f59e0b" />
+                                <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
+                                  {job.experience || 'Fresher'}
+                                </Text>
+                              </View>
+                              {job.vacancies ? (
+                                <>
+                                  <View style={styles.cardMetaDivider} />
+                                  <View style={styles.cardMetaItem}>
+                                    <Ionicons name="people" size={12} color="#10b981" />
+                                    <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
+                                      {job.vacancies} {job.vacancies === 1 ? 'Vacancy' : 'Vacancies'}
+                                    </Text>
+                                  </View>
+                                </>
+                              ) : null}
                             </View>
-                          </View>
-
-                          {/* Meta items bar */}
-                          <View style={styles.cardMetaRow}>
-                            <View style={styles.cardMetaItem}>
-                              <Ionicons name="location" size={12} color="#3b82f6" />
-                              <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
-                                {job.constituency
-                                  ? `${job.constituency}, ${job.district || job.location?.split(',')[0]}`
-                                  : job.location?.split(',')[0]}
-                              </Text>
-                            </View>
-                            <View style={styles.cardMetaDivider} />
-                            <View style={styles.cardMetaItem}>
-                              <Ionicons name="briefcase" size={12} color="#f59e0b" />
-                              <Text style={[styles.cardMetaText, { color: '#475569' }]}>
-                                {job.experience || 'Fresher'}
-                              </Text>
-                            </View>
-                            {job.vacancies ? (
-                              <>
-                                <View style={styles.cardMetaDivider} />
-                                <View style={styles.cardMetaItem}>
-                                  <Ionicons name="people" size={12} color="#10b981" />
-                                  <Text style={[styles.cardMetaText, { color: '#475569' }]}>
-                                    {job.vacancies} {job.vacancies === 1 ? 'Vacancy' : 'Vacancies'}
-                                  </Text>
-                                </View>
-                              </>
-                            ) : null}
                           </View>
                         </View>
-                      </View>
 
-                      {/* Card Footer (Salary & View Details) */}
-                      <View style={styles.cardFooter}>
-                        <View style={styles.cardSalaryContainer}>
-                          <Text style={styles.cardSalaryLabel}>{t('jobs_list.est_salary')}</Text>
-                          <Text style={styles.cardSalaryValue}>
-                            {(() => {
-                              if (job.minSalary && job.maxSalary) {
-                                return `₹${Number(job.minSalary).toLocaleString()} - ₹${Number(job.maxSalary).toLocaleString()}`;
-                              }
-                              if (job.minSalary) {
-                                return `₹${Number(job.minSalary).toLocaleString()}+`;
-                              }
-                              return job.salary || t('jobs_list.negotiable');
-                            })()}
-                            <Text style={styles.salaryTypeSuffix}>
+                        {/* Card Footer (Salary & View Details) */}
+                        <View style={styles.cardFooter}>
+                          <View style={[styles.cardSalaryContainer, { flex: 1, marginRight: 8 }]}>
+                            <Text style={styles.cardSalaryLabel}>{t('jobs_list.est_salary')}</Text>
+                            <Text style={styles.cardSalaryValue} numberOfLines={1}>
                               {(() => {
-                                if (!job.salaryType) return ' / Month';
-                                const lower = job.salaryType.toLowerCase();
-                                if (lower.includes('month')) return ' / Month';
-                                if (lower.includes('year')) return ' / Year';
-                                if (lower.includes('hour')) return ' / Hour';
-                                if (lower.includes('day')) return ' / Day';
-                                if (lower.includes('project')) return ' / Project';
-                                return ` / ${job.salaryType}`;
+                                if (job.minSalary && job.maxSalary) {
+                                  return `₹${Number(job.minSalary).toLocaleString()} - ₹${Number(job.maxSalary).toLocaleString()}`;
+                                }
+                                if (job.minSalary) {
+                                  return `₹${Number(job.minSalary).toLocaleString()}+`;
+                                }
+                                return job.salary || t('jobs_list.negotiable');
                               })()}
+                              <Text style={styles.salaryTypeSuffix}>
+                                {(() => {
+                                  if (!job.salaryType) return ' / Month';
+                                  const lower = job.salaryType.toLowerCase();
+                                  if (lower.includes('month')) return ' / Month';
+                                  if (lower.includes('year')) return ' / Year';
+                                  if (lower.includes('hour')) return ' / Hour';
+                                  if (lower.includes('day')) return ' / Day';
+                                  if (lower.includes('project')) return ' / Project';
+                                  return ` / ${job.salaryType}`;
+                                })()}
+                              </Text>
                             </Text>
-                          </Text>
+                          </View>
+                          <View style={styles.premiumCardActionBtn}>
+                            <Text style={styles.premiumCardActionText}>{t('jobs_list.view_details')}</Text>
+                            <Ionicons name="arrow-forward-sharp" size={12} color="white" />
+                          </View>
                         </View>
-                        <View style={styles.premiumCardActionBtn}>
-                          <Text style={styles.premiumCardActionText}>{t('jobs_list.view_details')}</Text>
-                          <Ionicons name="arrow-forward-sharp" size={12} color="white" />
-                        </View>
-                      </View>
+                      </TouchableOpacity>
+                      {showAdAfter && <AdMobJobCard />}
+                    </View>
+                    );
+                  })}
+
+                  {/* Load More Jobs Button */}
+                  {(visibleCount < jobs.length || (!showingAllLocations && allLocationJobs.length > jobs.length)) && (
+                    <TouchableOpacity
+                      style={styles.loadMoreJobsBtn}
+                      onPress={handleLoadMoreJobs}
+                      disabled={loadingMore}
+                      activeOpacity={0.8}
+                    >
+                      {loadingMore ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <>
+                          <Ionicons name="chevron-down" size={15} color="#FFFFFF" style={{ marginRight: 5 }} />
+                          <Text style={styles.loadMoreJobsText}>Load More Jobs</Text>
+                        </>
+                      )}
                     </TouchableOpacity>
-                    {showAdAfter && <AdMobJobCard />}
-                  </View>
-                  );
-                })
+                  )}
+                </>
               )}
             </View>
 
@@ -1143,12 +1372,187 @@ const JobsHomeScreen = ({ navigation }: any) => {
           }
         }}
       />
+
+      {/* Interview Full Image Popup Modal */}
+      <Modal
+        visible={Boolean(selectedInterview)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedInterview(null)}
+      >
+        <View style={styles.interviewModalBackdrop}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setSelectedInterview(null)}
+          />
+          <View style={styles.interviewModalCard}>
+            <TouchableOpacity
+              style={styles.interviewModalClose}
+              onPress={() => setSelectedInterview(null)}
+            >
+              <Ionicons name="close" size={22} color="#ffffff" />
+            </TouchableOpacity>
+
+            {selectedInterview?.imageUrl && (
+              <Image
+                source={{ uri: selectedInterview.imageUrl }}
+                style={styles.interviewModalImage}
+                resizeMode="contain"
+              />
+            )}
+
+            {(selectedInterview?.contactNumber || selectedInterview?.whatsappNumber) && (
+              <View style={styles.interviewModalFooter}>
+                {selectedInterview?.contactNumber ? (
+                  <TouchableOpacity
+                    style={[styles.interviewModalActionBtn, { backgroundColor: '#2563eb' }]}
+                    onPress={() => Linking.openURL(`tel:${selectedInterview.contactNumber.replace(/\D/g, '')}`)}
+                  >
+                    <Ionicons name="call" size={16} color="#ffffff" />
+                    <Text style={styles.interviewModalActionText}>Call</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {selectedInterview?.whatsappNumber ? (
+                  <TouchableOpacity
+                    style={[styles.interviewModalActionBtn, { backgroundColor: '#16a34a' }]}
+                    onPress={() => {
+                      const clean = selectedInterview.whatsappNumber.replace(/\D/g, '');
+                      const phone = clean.length === 10 ? `91${clean}` : clean;
+                      Linking.openURL(`whatsapp://send?phone=${phone}`);
+                    }}
+                  >
+                    <Ionicons name="logo-whatsapp" size={16} color="#ffffff" />
+                    <Text style={styles.interviewModalActionText}>WhatsApp</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            )}
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FFFFFF' },
+  recentToggleBar: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    width: 230,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 14,
+    gap: 4,
+  },
+  recentToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    gap: 5,
+  },
+  recentToggleBtnActive: {
+    backgroundColor: '#0035a0',
+  },
+  recentToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  recentToggleTextActive: {
+    color: '#ffffff',
+  },
+  interviewCard: {
+    width: '100%',
+    aspectRatio: 9 / 10,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    position: 'relative',
+  },
+  interviewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  interviewFloatingActions: {
+    position: 'absolute',
+    bottom: 12,
+    right: 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  interviewIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+  },
+  interviewModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  interviewModalCard: {
+    width: width - 32,
+    maxWidth: 440,
+    backgroundColor: '#0f172a',
+    borderRadius: 20,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  interviewModalClose: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    zIndex: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  interviewModalImage: {
+    width: '100%',
+    aspectRatio: 9 / 10,
+    backgroundColor: '#0f172a',
+  },
+  interviewModalFooter: {
+    flexDirection: 'row',
+    gap: 10,
+    padding: 14,
+    backgroundColor: '#ffffff',
+  },
+  interviewModalActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 11,
+    borderRadius: 12,
+    gap: 6,
+  },
+  interviewModalActionText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
   contentArea: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollContent: { paddingBottom: 100 },
   header: {
@@ -1175,17 +1579,17 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   welcomeText: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748b',
     fontWeight: '600',
-    letterSpacing: 0.5,
+    letterSpacing: 0.3,
   },
   headerTitle: {
-    fontSize: 22,
+    fontSize: 18,
     fontWeight: '900',
     color: '#1e293b',
-    marginTop: 2,
-    letterSpacing: -0.5,
+    marginTop: 1,
+    letterSpacing: -0.4,
   },
   highlightText: {
     color: '#0035a0',
@@ -1235,8 +1639,8 @@ const styles = StyleSheet.create({
   pincodeAdBadgeText: { fontSize: 9, fontWeight: 'bold', color: 'white' },
 
   bannerContainer: { marginHorizontal: 20, marginTop: 10, borderRadius: 24, overflow: 'hidden' },
-  bannerCarousel: { height: 160 },
-  bannerSlide: { width: width - 40, height: 160, position: 'relative' },
+  bannerCarousel: { height: 180 },
+  bannerSlide: { width: width - 40, height: 180, position: 'relative' },
   bannerImage: { width: '100%', height: '100%' },
   bannerOverlay: { position: 'absolute', bottom: 10, left: 10, right: 10, alignItems: 'flex-start' },
   bannerTitleBox: { backgroundColor: '#2563eb', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, maxWidth: '90%' },
@@ -1261,10 +1665,34 @@ const styles = StyleSheet.create({
   dotRow: {
     position: 'absolute',
     bottom: 8,
-    right: 12,
+    left: 0,
+    right: 0,
     flexDirection: 'row',
     gap: 4,
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bannerCallBtn: {
+    position: 'absolute',
+    bottom: 10,
+    right: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#16a34a',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    gap: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 4,
+  },
+  bannerCallBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
   },
   dot: { height: 6, borderRadius: 3 },
   dotActive: { width: 16, backgroundColor: 'white' },
@@ -1552,10 +1980,10 @@ const styles = StyleSheet.create({
   cardCompany: { fontSize: 12, fontWeight: '600', color: '#64748b', marginRight: 6 },
   cardStatusBadge: { paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 4 },
   cardStatusText: { fontSize: 8, fontWeight: '800', textTransform: 'uppercase' },
-  cardMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  cardMetaItem: { flexDirection: 'row', alignItems: 'center' },
-  cardMetaText: { fontSize: 10, color: '#64748b', marginLeft: 3, fontWeight: '600' },
-  cardMetaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#cbd5e1', marginHorizontal: 6 },
+  cardMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, flexWrap: 'wrap', gap: 2 },
+  cardMetaItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  cardMetaText: { fontSize: 10, color: '#64748b', marginLeft: 3, fontWeight: '600', flexShrink: 1 },
+  cardMetaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#cbd5e1', marginHorizontal: 4 },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1651,6 +2079,28 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: 'white',
   },
+  loadMoreJobsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    backgroundColor: '#0035a0',
+    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 16,
+    marginTop: 10,
+    marginBottom: 6,
+    shadowColor: '#0035a0',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  loadMoreJobsText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
 
   // Ask Pincode Modal Styles
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
@@ -1711,10 +2161,11 @@ const styles = StyleSheet.create({
   },
   socialMediaHeroImage: {
     width: '100%',
-    height: 420,
+    aspectRatio: 9 / 10,
     borderRadius: 12,
     marginBottom: 12,
     backgroundColor: '#f8fafc',
+    overflow: 'hidden',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1872,8 +2323,8 @@ const styles = StyleSheet.create({
   // ─── Premium Header & Search Styles ─────────────────────────────────────────
   headerContainerBlock: {
     paddingHorizontal: 20,
-    paddingTop: 16,
-    paddingBottom: 16,
+    paddingTop: 12,
+    paddingBottom: 12,
     backgroundColor: 'white',
     borderBottomWidth: 1,
     borderBottomColor: '#f8fafc',
@@ -1882,7 +2333,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
   },
   headerLeftCol: {
     flexDirection: 'row',
@@ -1916,7 +2366,8 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   headerGreetingBlock: {
-    marginBottom: 14,
+    flex: 1,
+    marginHorizontal: 10,
   },
   mockSearchBar: {
     flexDirection: 'row',

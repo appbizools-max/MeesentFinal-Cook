@@ -529,14 +529,6 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
               <View style={styles.cardHeaderRow}>
                 <View style={styles.headerContent}>
                   <View style={styles.compactBadgeRow}>
-                    {tierBadge && (
-                      <View style={[styles.priorityScoreBadge, { backgroundColor: tierBadge.bg, borderColor: tierBadge.borderColor }]}>
-                        <Text style={{ fontSize: 9, marginRight: 2 }}>{tierBadge.emoji}</Text>
-                        <Text style={[styles.priorityScoreBadgeText, { color: tierBadge.color }]}>
-                          {tierBadge.name} <Text style={{ fontWeight: '900' }}>(Score: {tierBadge.score})</Text>
-                        </Text>
-                      </View>
-                    )}
                     {isPremiumActive && (
                       <>
                         <View style={styles.trustedBadge}>
@@ -602,7 +594,7 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
                 return (
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6, marginBottom: 2, paddingHorizontal: 6, paddingVertical: 4, backgroundColor: '#f8fafc', borderRadius: 6, alignSelf: 'flex-start' }}>
                     <Ionicons name="pricetag-outline" size={12} color="#3b82f6" style={{ marginRight: 4 }} />
-                    <Text style={{ fontSize: 12, color: '#334155', fontWeight: '500' }} numberOfLines={1}>
+                    <Text style={{ fontSize: 12.5, color: '#0f172a', fontWeight: '800' }} numberOfLines={1}>
                       {displayItem.name} {displayItem.price ? `• ₹${displayItem.price}` : ''}
                     </Text>
                   </View>
@@ -676,7 +668,6 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
               const chipBorder = badge ? badge.borderColor : '#cbd5e1';
               const chipColor = badge ? badge.color : '#334155';
               const emoji = badge ? badge.emoji : '📍';
-              const scoreText = badge ? ` (${badge.score})` : '';
 
               return (
                 <TouchableOpacity
@@ -686,7 +677,7 @@ export default function ServicesSearchScreen({ navigation, route }: any) {
                 >
                   <Text style={{ fontSize: 11 }}>{emoji}</Text>
                   <Text style={[styles.suggestionChipText, { color: chipColor }]}>
-                    {biz.businessName}<Text style={{ fontWeight: '900' }}>{scoreText}</Text>
+                    {biz.businessName}
                   </Text>
                 </TouchableOpacity>
               );
@@ -834,7 +825,7 @@ const styles = StyleSheet.create({
   ratingCount: { color: 'white', fontSize: 10, opacity: 0.9 },
   addressRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   addressText: { fontSize: 12, color: '#64748b', flex: 1 },
-  categoryText: { fontSize: 12, color: '#3b82f6', fontWeight: '600', marginBottom: 6 },
+  categoryText: { fontSize: 13, color: '#0f172a', fontWeight: '800', marginBottom: 6 },
   statusRow: { flexDirection: 'row', alignItems: 'center' },
   statusDot: { width: 6, height: 6, borderRadius: 3, marginRight: 6 },
   statusText: { fontSize: 11, color: '#10b981', fontWeight: '600' },

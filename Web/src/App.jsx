@@ -7,6 +7,7 @@ import { Leads } from './pages/Leads';
 import { Revenue } from './pages/Revenue';
 import { Notifications } from './pages/Notifications';
 import { JobPortal } from './pages/JobPortal';
+import { Interviews } from './pages/Interviews';
 import { OpenAds } from './pages/OpenAds';
 import { GenuineVerifications } from './pages/GenuineVerifications';
 import { JobPayments } from './pages/JobPayments';
@@ -60,6 +61,7 @@ function App() {
           <Route path="/jobs" element={<JobPortal />} />
           <Route path="/jobs/paid" element={<JobPortal />} />
           <Route path="/jobs/user" element={<JobPortal />} />
+          <Route path="/interviews" element={<Interviews />} />
           <Route path="/jobs/ads" element={<OpenAds />} />
           <Route path="/jobs/verifications" element={<GenuineVerifications />} />
           <Route path="/jobs/payments" element={<JobPayments />} />

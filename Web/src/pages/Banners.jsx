@@ -21,7 +21,7 @@ import {
   onSnapshot
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../services/firebase';
+import { db, storage, auth } from '../services/firebase';
 import { toast } from 'react-hot-toast';
 import { Layout } from '../components/layout/Layout';
 
@@ -53,7 +53,7 @@ export const Banners = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   // Form State
-  const [title, setTitle] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [type, setType] = useState('Job'); // Job, Service, JobPromo, ServicePromo, Vendor, ProductMart
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
@@ -103,6 +103,11 @@ export const Banners = () => {
       return;
     }
 
+    if (!auth.currentUser) {
+      toast.error('Admin session expired. Please sign in again.');
+      return;
+    }
+
     setUploading(true);
     try {
       // 1. Upload to Storage
@@ -112,9 +117,11 @@ export const Banners = () => {
 
       // 2. Save to Firestore
       await addDoc(collection(db, 'banners'), {
-        title: title.trim() || 'Untitled Banner',
+        title: '',
+        phoneNumber: phoneNumber.trim(),
         type,
         imageUrl: downloadURL,
+        userId: auth.currentUser.uid,
         createdAt: serverTimestamp(),
         isActive: true
       });
@@ -124,7 +131,7 @@ export const Banners = () => {
       resetForm();
     } catch (error) {
       console.error('Upload error:', error);
-      toast.error('Failed to upload banner');
+      toast.error(error?.message ? `Failed to upload banner: ${error.message}` : 'Failed to upload banner');
     } finally {
       setUploading(false);
     }
@@ -143,7 +150,7 @@ export const Banners = () => {
   };
 
   const resetForm = () => {
-    setTitle('');
+    setPhoneNumber('');
     setType('Job');
     setImageFile(null);
     setImagePreview(null);
@@ -368,15 +375,15 @@ export const Banners = () => {
               <form onSubmit={handleAddBanner} className="p-6 space-y-5">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-slate-700">
-                    Banner Title <span className="text-red-500">*</span>
+                    Mobile Number <span className="text-slate-400 font-normal">(Optional - shows Call button on banner)</span>
                   </label>
                   <input
-                    type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value.replace(/[^0-9+]/g, ''))}
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-900 font-medium text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none transition-all"
-                    placeholder="e.g. Summer Job Fair 2026"
-                    required
+                    placeholder="e.g. 9876543210"
+                    maxLength={15}
                   />
                 </div>
 

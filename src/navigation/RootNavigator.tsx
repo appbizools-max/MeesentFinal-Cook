@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import * as SplashScreen from 'expo-splash-screen';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AuthNavigator from './AuthNavigator';
 import MainNavigator from './MainNavigator';
@@ -48,23 +49,24 @@ export default function RootNavigator() {
   useEffect(() => {
     let unsubscribeProfile: () => void = () => {};
     let unsubscribeNotif: () => void = () => {};
+    let isMounted = true;
 
-    // Check saved language and onboarding state
-    const checkInitialState = async () => {
-      try {
-        const savedLang = await AsyncStorage.getItem('userLanguage');
-        if (savedLang) {
-          setLanguageSelected(true);
-        }
-        const seenOnboarding = await AsyncStorage.getItem('hasSeenOnboarding');
-        if (seenOnboarding === 'true') {
-          setHasSeenOnboarding(true);
-        }
-      } catch (e) {
-        console.error("Failed to fetch initial state", e);
-      }
-    };
-    checkInitialState();
+    // Load cached local flags first so returning users don't wait on network
+    const initialFlagsPromise = Promise.all([
+      AsyncStorage.getItem('userLanguage'),
+      AsyncStorage.getItem('hasSeenOnboarding'),
+      AsyncStorage.getItem('profileCompleted'),
+    ]).then(([savedLang, seenOnboarding, cachedProfile]) => {
+      if (!isMounted) return { cachedProfile: false };
+      if (savedLang) setLanguageSelected(true);
+      if (seenOnboarding === 'true') setHasSeenOnboarding(true);
+      const hasCompleted = cachedProfile === 'true';
+      if (hasCompleted) setProfileCompleted(true);
+      return { cachedProfile: hasCompleted };
+    }).catch((e) => {
+      console.error("Failed to fetch initial state", e);
+      return { cachedProfile: false };
+    });
 
     // 1. Real-time listener for NEW broadcasts from Web Admin
     try {
@@ -147,7 +149,9 @@ export default function RootNavigator() {
 
     let unsubscribeUserNotifs: () => void = () => {};
 
-    const unsubscribeAuth = authService.onAuthStateChanged((currentUser) => {
+    const unsubscribeAuth = authService.onAuthStateChanged(async (currentUser) => {
+      const { cachedProfile } = await initialFlagsPromise;
+      if (!isMounted) return;
       setUser(currentUser);
 
       if (currentUser) {
@@ -156,11 +160,20 @@ export default function RootNavigator() {
           console.error("Error registering push notifications:", err);
         });
 
-        // Listen to user document changes to track profile completion
+        // If profile completion is already cached locally, enter app immediately
+        if (cachedProfile) {
+          setLoading(false);
+        }
+
+        // Listen to user document changes in background to keep profileCompleted in sync
         unsubscribeProfile = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap) => {
           if (docSnap.exists()) {
-            setProfileCompleted(docSnap.data().profileCompleted || false);
+            const completed = Boolean(docSnap.data().profileCompleted);
+            setProfileCompleted(completed);
+            AsyncStorage.setItem('profileCompleted', completed ? 'true' : 'false').catch(() => {});
           }
+          setLoading(false);
+        }, () => {
           setLoading(false);
         });
 
@@ -197,6 +210,7 @@ export default function RootNavigator() {
         }
       } else {
         setProfileCompleted(false);
+        AsyncStorage.removeItem('profileCompleted').catch(() => {});
         setLoading(false);
         if (unsubscribeUserNotifs) unsubscribeUserNotifs();
       }
@@ -252,6 +266,7 @@ export default function RootNavigator() {
     });
 
     return () => {
+      isMounted = false;
       unsubscribeAuth();
       if (unsubscribeProfile) unsubscribeProfile();
       if (unsubscribeUserNotifs) unsubscribeUserNotifs();
@@ -259,14 +274,25 @@ export default function RootNavigator() {
     };
   }, []);
 
-  // Show nothing while loading so the native OS splash screen persists
+  const hideSplash = useCallback(() => {
+    SplashScreen.hideAsync().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!loading) {
+      const timer = setTimeout(hideSplash, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, hideSplash]);
+
+  // Keep native OS splash screen visible while loading (no white screen, no duplicate logo)
   if (loading) {
     return null;
   }
 
   // Standard Navigation Flow
   return (
-    <NavigationContainer ref={navigationRef} linking={linking}>
+    <NavigationContainer ref={navigationRef} linking={linking} onReady={hideSplash}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!languageSelected ? (
           <Stack.Screen name="Language">

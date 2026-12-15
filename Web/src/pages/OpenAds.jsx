@@ -3,13 +3,14 @@ import { useLocation } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import {
   Search, Image as ImageIcon, MapPin,
-  Plus, X, Loader2, Upload, AlertCircle, ChevronDown, Check
+  Plus, X, Loader2, Upload, AlertCircle, ChevronDown, Check,
+  Calendar, Clock, Eye, Trash2, CheckCircle2, AlertTriangle, ArrowUpRight, Phone, User, Filter, Layers, DollarSign, Tag, Globe
 } from 'lucide-react';
 import {
   collection, query, onSnapshot, doc, deleteDoc, orderBy, addDoc, serverTimestamp, Timestamp
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { db, storage } from '../services/firebase';
+import { db, storage, auth } from '../services/firebase';
 import { toast } from 'react-hot-toast';
 import { PINCODES } from '../data/pincodes';
 
@@ -43,6 +44,8 @@ export const OpenAds = () => {
   
   // Tab/Filter State (default based on section, but can toggle)
   const [activeTab, setActiveTab] = useState(isServicesSection ? 'Services' : 'Jobs');
+  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'active' | 'expired'
+  const [selectedAdForView, setSelectedAdForView] = useState(null);
 
   // Modal State
   const [showAddModal, setShowAddModal] = useState(false);
@@ -75,6 +78,7 @@ export const OpenAds = () => {
   const [form, setForm] = useState({
     title: '',
     description: '',
+    phoneNumber: '',
     sourceApp: isServicesSection ? 'Services' : 'Jobs',
     targetType: 'pincode', // pincode, district, state
     targetState: '',
@@ -215,10 +219,6 @@ export const OpenAds = () => {
 
   const handleAddAd = async (e) => {
     e.preventDefault();
-    if (!form.title.trim()) {
-      toast.error('Please enter an ad title');
-      return;
-    }
     if (!imageFile) {
       toast.error('Please select an ad banner image');
       return;
@@ -264,9 +264,17 @@ export const OpenAds = () => {
         }
       }
 
+      const currentUid = auth.currentUser?.uid;
+      if (!currentUid) {
+        toast.error('Admin session expired. Please sign in again.');
+        setUploading(false);
+        return;
+      }
+
       const adData = {
-        title: form.title,
-        description: form.description,
+        title: '',
+        description: '',
+        phoneNumber: (form.phoneNumber || '').trim(),
         sourceApp: form.sourceApp,
         targetType: form.targetType,
         targetState: form.targetType === 'state' ? form.targetState : '',
@@ -275,7 +283,8 @@ export const OpenAds = () => {
         pincode: pincode,
         pincodeCount: form.targetType === 'pincode' ? pincodes.length : 1,
         amountPaid: Number(form.amountPaid) || 0,
-        userId: form.userId,
+        userId: currentUid,
+        assignedUserId: form.userId || 'system',
         status: form.status,
         imageUrl: finalImageUrl,
         img: finalImageUrl, // For dual compatibility in app
@@ -311,6 +320,7 @@ export const OpenAds = () => {
     setForm({
       title: '',
       description: '',
+      phoneNumber: '',
       sourceApp: isServicesSection ? 'Services' : 'Jobs',
       targetType: 'pincode',
       targetState: '',
@@ -332,22 +342,68 @@ export const OpenAds = () => {
     setShowPincodeSuggestions(false);
   };
 
-  // Filter ads based on activeTab (Jobs / Services) and searchQuery
-  const filteredAds = ads.filter(ad => {
-    // Filter by Tab (Jobs or Services)
-    const matchesTab = activeTab === 'All' || ad.sourceApp === activeTab;
-    if (!matchesTab) return false;
+  const getAdStatus = (ad) => {
+    const endDateObj = ad.endDate ? (ad.endDate.seconds ? new Date(ad.endDate.seconds * 1000) : new Date(ad.endDate)) : null;
+    const now = new Date();
+    if (!endDateObj) {
+      return { isExpired: false, label: ad.status === 'active' ? 'Active' : 'Inactive', daysRemaining: null };
+    }
+    const isExpired = endDateObj.getTime() < now.getTime();
+    if (isExpired) {
+      return { isExpired: true, label: 'Expired', daysRemaining: 0 };
+    }
+    const diffTime = endDateObj.getTime() - now.getTime();
+    const daysRemaining = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+    return { isExpired: false, label: 'Active', daysRemaining };
+  };
 
-    const userName = ad.userId === 'system' ? 'System Admin' : (usersMap[ad.userId]?.name || usersMap[ad.userId]?.displayName || '');
-    const phone = usersMap[ad.userId]?.phoneNumber || '';
-    const term = searchQuery.toLowerCase();
-    
-    return userName.toLowerCase().includes(term) || 
-           phone.toLowerCase().includes(term) || 
-           (ad.title && ad.title.toLowerCase().includes(term)) ||
-           (ad.pincode && ad.pincode.toString().includes(term)) || 
-           (ad.targetDistrict && ad.targetDistrict.toLowerCase().includes(term));
-  });
+  // Compute metrics across ads for the current tab
+  const stats = useMemo(() => {
+    const relevantAds = ads.filter(ad => activeTab === 'All' || ad.sourceApp === activeTab);
+    let total = relevantAds.length;
+    let active = 0;
+    let expired = 0;
+    let totalRevenue = 0;
+
+    relevantAds.forEach(ad => {
+      const { isExpired } = getAdStatus(ad);
+      if (isExpired) {
+        expired++;
+      } else {
+        active++;
+      }
+      totalRevenue += Number(ad.amountPaid) || Number(ad.paymentAmount) || 0;
+    });
+
+    return { total, active, expired, totalRevenue };
+  }, [ads, activeTab]);
+
+  // Filter ads based on activeTab, statusFilter, and searchQuery
+  const filteredAds = useMemo(() => {
+    return ads.filter(ad => {
+      // 1. Filter by Tab (Jobs or Services)
+      const matchesTab = activeTab === 'All' || ad.sourceApp === activeTab;
+      if (!matchesTab) return false;
+
+      // 2. Filter by Status (Active or Expired)
+      const { isExpired } = getAdStatus(ad);
+      if (statusFilter === 'active' && isExpired) return false;
+      if (statusFilter === 'expired' && !isExpired) return false;
+
+      // 3. Search query
+      const userName = ad.userId === 'system' ? 'System Admin' : (usersMap[ad.userId]?.name || usersMap[ad.userId]?.displayName || '');
+      const phone = usersMap[ad.userId]?.phoneNumber || '';
+      const term = searchQuery.toLowerCase();
+      
+      return userName.toLowerCase().includes(term) || 
+             phone.toLowerCase().includes(term) || 
+             (ad.title && ad.title.toLowerCase().includes(term)) ||
+             (ad.pincode && ad.pincode.toString().includes(term)) || 
+             (ad.pincodes && Array.isArray(ad.pincodes) && ad.pincodes.some(p => p.toString().includes(term))) ||
+             (ad.targetDistrict && ad.targetDistrict.toLowerCase().includes(term)) ||
+             (ad.targetState && ad.targetState.toLowerCase().includes(term));
+    });
+  }, [ads, activeTab, statusFilter, searchQuery, usersMap]);
 
   const formatDate = (timestamp) => {
     if (!timestamp) return 'N/A';
@@ -402,46 +458,134 @@ export const OpenAds = () => {
           </div>
         </header>
 
-        <div className="p-10 max-w-[1600px] mx-auto">
-          {/* Section Tabs */}
-          {!isServicesSection && (
-            <div className="flex bg-slate-100/80 p-1 rounded-xl w-fit border border-slate-200/30 mb-6">
-              {['All', 'Services', 'Jobs'].map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveTab(tab)}
-                  className={`px-5 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all duration-200 ${
-                    activeTab === tab 
-                      ? 'bg-white text-blue-600 shadow-sm font-extrabold' 
-                      : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  {tab} Ads
-                </button>
-              ))}
+        <div className="p-8 lg:p-10 max-w-[1600px] mx-auto">
+          {/* Summary KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Campaigns</p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">{stats.total}</h3>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 border border-slate-100">
+                <Layers className="w-5 h-5" />
+              </div>
             </div>
-          )}
 
-          <div className="bg-white rounded-[32px] border border-slate-100 shadow-xl shadow-slate-200/40 overflow-hidden">
+            <div className="bg-white p-5 rounded-2xl border border-emerald-100 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Active / Live Ads
+                </p>
+                <h3 className="text-2xl font-black text-emerald-700 mt-1">{stats.active}</h3>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-600 border border-emerald-100">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-rose-100 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-rose-500 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-rose-500"></span>
+                  Expired Ads
+                </p>
+                <h3 className="text-2xl font-black text-rose-700 mt-1">{stats.expired}</h3>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-rose-50 flex items-center justify-center text-rose-600 border border-rose-100">
+                <Clock className="w-5 h-5" />
+              </div>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Total Ad Revenue</p>
+                <h3 className="text-2xl font-black text-slate-900 mt-1">₹{stats.totalRevenue.toLocaleString('en-IN')}</h3>
+              </div>
+              <div className="w-11 h-11 rounded-xl bg-amber-50 flex items-center justify-center text-amber-600 border border-amber-100">
+                <DollarSign className="w-5 h-5" />
+              </div>
+            </div>
+          </div>
+
+          {/* Section Tabs & Status Filters */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+            {/* App Selection Tabs */}
+            {!isServicesSection ? (
+              <div className="flex bg-slate-100/90 p-1 rounded-xl w-fit border border-slate-200/50">
+                {['All', 'Jobs', 'Services'].map(tab => (
+                  <button
+                    key={tab}
+                    onClick={() => setActiveTab(tab)}
+                    className={`px-4 py-2 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all duration-200 ${
+                      activeTab === tab 
+                        ? 'bg-white text-blue-600 shadow-sm font-extrabold' 
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    {tab === 'All' ? 'All Ads' : `${tab} Ads`}
+                  </button>
+                ))}
+              </div>
+            ) : <div />}
+
+            {/* Status Filter Buttons (All, Active, Expired) */}
+            <div className="flex items-center gap-2 bg-slate-100/90 p-1 rounded-xl w-fit border border-slate-200/50">
+              <button
+                onClick={() => setStatusFilter('All')}
+                className={`px-3.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider transition-all ${
+                  statusFilter === 'All'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                All ({stats.total})
+              </button>
+              <button
+                onClick={() => setStatusFilter('active')}
+                className={`px-3.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+                  statusFilter === 'active'
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'text-emerald-700 hover:bg-emerald-50'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+                Active ({stats.active})
+              </button>
+              <button
+                onClick={() => setStatusFilter('expired')}
+                className={`px-3.5 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all ${
+                  statusFilter === 'expired'
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'text-rose-600 hover:bg-rose-50'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-rose-300"></span>
+                Expired ({stats.expired})
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-slate-100 shadow-xl shadow-slate-200/40 overflow-hidden">
             <div className="w-full overflow-x-auto">
-              <table className="w-full text-left min-w-[950px]">
+              <table className="w-full text-left min-w-[1050px]">
                 <thead>
-                  <tr className="bg-slate-50/50 border-b border-slate-100">
-                    <th className="min-w-[110px] px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ad Image</th>
-                    <th className="min-w-[180px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ad Details</th>
-                    <th className="min-w-[180px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Owner / Advertiser</th>
-                    <th className="min-w-[80px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">App</th>
-                    <th className="min-w-[90px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">Amount Paid</th>
-                    <th className="min-w-[140px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">Target Scope</th>
-                    <th className="min-w-[100px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">Status</th>
-                    <th className="min-w-[150px] px-3 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-center">Duration</th>
-                    <th className="min-w-[80px] px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-wider text-right">Actions</th>
+                  <tr className="bg-slate-50/70 border-b border-slate-100">
+                    <th className="min-w-[120px] px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Ad Image</th>
+                    <th className="min-w-[200px] px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Ad Details</th>
+                    <th className="min-w-[190px] px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider">Owner / Advertiser</th>
+                    <th className="min-w-[90px] px-3 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">App</th>
+                    <th className="min-w-[100px] px-3 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">Amount Paid</th>
+                    <th className="min-w-[150px] px-3 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">Target Scope</th>
+                    <th className="min-w-[130px] px-3 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">Status</th>
+                    <th className="min-w-[160px] px-4 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-center">Duration</th>
+                    <th className="min-w-[100px] px-6 py-4 text-[10px] font-black text-slate-400 uppercase tracking-wider text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
                     <tr>
-                      <td colSpan="8" className="text-center py-12">
+                      <td colSpan="9" className="text-center py-12">
                         <div className="animate-pulse flex flex-col items-center">
                             <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
                             <p className="mt-4 text-xs font-bold text-slate-400 uppercase tracking-widest">Loading Ads...</p>
@@ -450,37 +594,49 @@ export const OpenAds = () => {
                     </tr>
                   ) : filteredAds.length === 0 ? (
                     <tr>
-                      <td colSpan="8" className="text-center py-16">
+                      <td colSpan="9" className="text-center py-16">
                         <ImageIcon className="w-12 h-12 text-slate-200 mx-auto mb-4" />
                         <p className="text-sm font-black text-slate-500">No open ads found.</p>
+                        <p className="text-xs text-slate-400 mt-1">Try switching tabs or adjusting search query</p>
                       </td>
                     </tr>
                   ) : filteredAds.map((ad) => {
                     const isSystem = ad.userId === 'system';
-                    const userName = isSystem ? 'System Admin' : (usersMap[ad.userId]?.name || usersMap[ad.userId]?.displayName || 'Unknown User');
+                    const user = usersMap[ad.userId];
+                    const userName = isSystem ? 'System Admin' : (user?.name || user?.displayName || 'Unknown User');
+                    const userPhone = isSystem ? 'Platform Admin' : (user?.phoneNumber || ad.phoneNumber || 'No Contact');
                     const initials = userName.substring(0, 2).toUpperCase();
-                    const rawUserImg = isSystem ? null : usersMap[ad.userId]?.profileImage;
+                    const rawUserImg = isSystem ? null : user?.profileImage;
                     const userImg = (rawUserImg && !String(rawUserImg).startsWith('file://')) ? rawUserImg : null;
 
                     let targetLabel = '';
                     if (ad.targetType === 'state') targetLabel = `${ad.targetState || 'State'} (State)`;
                     else if (ad.targetType === 'district') targetLabel = `${ad.targetDistrict || 'District'} (District)`;
-                    else targetLabel = ad.pincodeCount > 1 ? `${ad.pincodeCount} Pincodes` : `Pincode: ${ad.pincode || ad.pincodeInput}`;
+                    else targetLabel = ad.pincodeCount > 1 ? `${ad.pincodeCount} Pincodes` : `Pincode: ${ad.pincode || ad.pincodeInput || 'All'}`;
 
                     const rawAdImg = ad.img || ad.imageUrl;
                     const isAdImgValid = rawAdImg && !String(rawAdImg).startsWith('file://');
 
-                    const endDateObj = ad.endDate ? (ad.endDate.seconds ? new Date(ad.endDate.seconds * 1000) : new Date(ad.endDate)) : null;
-                    const isExpired = endDateObj ? endDateObj < new Date().setHours(0, 0, 0, 0) : false;
-                    const adStatusLabel = isExpired ? 'Expired' : (ad.status === 'active' ? 'Active' : 'Inactive');
+                    const statusInfo = getAdStatus(ad);
+                    const isActive = statusInfo.status === 'Active';
+                    const isExpired = statusInfo.status === 'Expired';
 
                     return (
-                      <tr key={ad.id} className="hover:bg-slate-50/40 transition-all group">
+                      <tr key={ad.id} className="hover:bg-slate-50/60 transition-all group">
                         {/* Image Column */}
                         <td className="px-6 py-4">
-                           <div className="w-24 h-16 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 shadow-sm relative group-hover:scale-105 transition-transform">
+                           <div 
+                             onClick={() => setSelectedAdForView(ad)}
+                             className="w-24 h-16 bg-slate-100 rounded-xl overflow-hidden border border-slate-200 shadow-sm relative group-hover:shadow-md cursor-pointer transition-all flex items-center justify-center group/img"
+                             title="Click to preview image"
+                           >
                               {isAdImgValid ? (
-                                <img src={rawAdImg} alt="Ad Banner" className="w-full h-full object-cover" />
+                                <>
+                                  <img src={rawAdImg} alt="Ad Banner" className="w-full h-full object-cover group-hover/img:scale-105 transition-transform" />
+                                  <div className="absolute inset-0 bg-slate-900/30 opacity-0 group-hover/img:opacity-100 flex items-center justify-center transition-opacity">
+                                    <Eye className="w-5 h-5 text-white drop-shadow" />
+                                  </div>
+                                </>
                               ) : (
                                 <div className="w-full h-full flex items-center justify-center bg-slate-50">
                                    <ImageIcon className="w-5 h-5 text-slate-300" />
@@ -491,30 +647,40 @@ export const OpenAds = () => {
 
                         {/* Ad Details */}
                         <td className="px-3 py-4">
-                          <div className="max-w-[160px]">
-                            <h4 className="text-sm font-black text-slate-900 truncate" title={ad.title}>{ad.title || 'Untitled Ad'}</h4>
-                            <p className="text-xs text-slate-400 mt-1 line-clamp-2" title={ad.description}>{ad.description || 'No description'}</p>
+                          <div className="max-w-[190px]">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <span className="text-[10px] font-mono font-bold bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">
+                                #{ad.id ? ad.id.slice(0, 6) : 'AD'}
+                              </span>
+                            </div>
+                            <h4 className="text-sm font-black text-slate-900 truncate" title={ad.title}>
+                              {ad.title || 'Promoted Ad'}
+                            </h4>
+                            <p className="text-xs text-slate-400 mt-0.5 line-clamp-2" title={ad.description}>
+                              {ad.description || 'No description provided'}
+                            </p>
                           </div>
                         </td>
 
-                        {/* User Details */}
+                        {/* User / Advertiser Details */}
                         <td className="px-3 py-4">
                            <div className="flex items-center">
-                             <div className="w-8 h-8 bg-slate-100 rounded-full overflow-hidden flex-shrink-0 border border-slate-200 mr-2.5">
+                             <div className="w-9 h-9 bg-slate-100 rounded-full overflow-hidden flex-shrink-0 border border-slate-200 mr-2.5 shadow-sm">
                                {isSystem ? (
                                  <div className="w-full h-full flex items-center justify-center bg-blue-600 text-white font-black text-[10px]">SYS</div>
                                ) : userImg ? (
                                  <img src={userImg} className="w-full h-full object-cover" alt="" />
                                ) : (
-                                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-blue-500 to-indigo-500 text-white font-black text-[10px]">{initials}</div>
+                                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-indigo-500 to-purple-600 text-white font-black text-[11px]">{initials}</div>
                                )}
                              </div>
-                             <div className="truncate">
+                             <div className="truncate max-w-[150px]">
                                <h5 className="text-[12px] font-black text-slate-900 truncate">{userName}</h5>
-                               <div className="flex items-center mt-0.5">
-                                  <p className="text-[10px] font-semibold text-slate-400 truncate">
-                                    {isSystem ? 'Meesent Platform' : (usersMap[ad.userId]?.phoneNumber || 'No Contact')}
-                                  </p>
+                               <div className="flex items-center mt-0.5 text-slate-400 hover:text-slate-700">
+                                  <Phone className="w-2.5 h-2.5 mr-1 flex-shrink-0" />
+                                  <a href={userPhone.startsWith('+') ? `tel:${userPhone}` : undefined} className="text-[10px] font-semibold truncate hover:underline">
+                                    {userPhone}
+                                  </a>
                                </div>
                              </div>
                            </div>
@@ -522,8 +688,10 @@ export const OpenAds = () => {
 
                         {/* App */}
                         <td className="px-3 py-4 text-center">
-                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
-                             ad.sourceApp === 'Services' ? 'bg-blue-50 text-blue-600 border-blue-100' : 'bg-indigo-50 text-indigo-600 border-indigo-100'
+                           <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm ${
+                             ad.sourceApp === 'Jobs' 
+                               ? 'bg-purple-50 text-purple-700 border-purple-200' 
+                               : 'bg-blue-50 text-blue-700 border-blue-200'
                            }`}>
                              {ad.sourceApp || 'Services'}
                            </span>
@@ -531,60 +699,90 @@ export const OpenAds = () => {
 
                         {/* Amount */}
                         <td className="px-3 py-4 text-center">
-                          <span className="inline-flex items-center px-3 py-1.5 bg-emerald-50/50 text-emerald-600 rounded-lg text-[10px] font-black uppercase tracking-wider border border-emerald-100">
+                          <span className="inline-flex items-center px-3 py-1 bg-emerald-50 text-emerald-700 rounded-lg text-xs font-black border border-emerald-200 shadow-sm">
                             ₹{ad.amountPaid || ad.paymentAmount || '0'}
                           </span>
                         </td>
 
-                        {/* Pincode / Target */}
+                        {/* Target Scope */}
                         <td className="px-3 py-4 text-center">
-                          <span className="inline-flex items-center px-3 py-1.5 bg-slate-50 text-slate-600 rounded-lg text-[10px] font-black uppercase tracking-wider border border-slate-100 truncate max-w-full">
-                            <MapPin className="w-3 h-3 mr-1 flex-shrink-0" />
+                          <span className="inline-flex items-center px-3 py-1 bg-slate-50 text-slate-700 rounded-lg text-[10px] font-bold border border-slate-200 truncate max-w-full shadow-sm" title={targetLabel}>
+                            <MapPin className="w-3 h-3 mr-1 text-slate-400 flex-shrink-0" />
                             <span className="truncate">{targetLabel}</span>
                           </span>
                         </td>
 
-                        {/* Status */}
+                        {/* Status with Days remaining / Expired */}
                         <td className="px-3 py-4 text-center">
-                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider border ${
-                             adStatusLabel === 'Active'
-                               ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                               : adStatusLabel === 'Inactive'
-                                 ? 'bg-slate-50 text-slate-400 border-slate-200'
-                                 : 'bg-rose-50 text-rose-600 border-rose-100'
-                           }`}>
-                             <span className={`w-1.5 h-1.5 rounded-full ${
-                               adStatusLabel === 'Active'
-                                 ? 'bg-emerald-500'
-                                 : adStatusLabel === 'Inactive'
-                                   ? 'bg-slate-400'
-                                   : 'bg-rose-500'
-                             }`} />
-                             {adStatusLabel}
-                           </span>
+                           <div className="flex flex-col items-center gap-1">
+                             <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border shadow-sm ${
+                               isActive
+                                 ? 'bg-emerald-500 text-white border-emerald-600'
+                                 : isExpired
+                                   ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                   : 'bg-slate-100 text-slate-600 border-slate-300'
+                             }`}>
+                               <span className={`w-1.5 h-1.5 rounded-full ${
+                                 isActive
+                                   ? 'bg-white animate-pulse'
+                                   : isExpired
+                                     ? 'bg-rose-500'
+                                     : 'bg-slate-400'
+                               }`} />
+                               {statusInfo.status}
+                             </span>
+                             {statusInfo.daysLeft !== null && (
+                               <span className={`text-[10px] font-bold ${
+                                 statusInfo.daysLeft > 0 
+                                   ? (statusInfo.daysLeft <= 2 ? 'text-amber-600 font-black' : 'text-emerald-600') 
+                                   : 'text-rose-500'
+                               }`}>
+                                 {statusInfo.daysLeft > 0 
+                                   ? `${statusInfo.daysLeft} ${statusInfo.daysLeft === 1 ? 'day' : 'days'} left` 
+                                   : `${Math.abs(statusInfo.daysLeft)} days ago`}
+                               </span>
+                             )}
+                           </div>
                          </td>
 
                         {/* Dates */}
-                        <td className="px-3 py-4 text-center">
+                        <td className="px-4 py-4 text-center">
                           <div className="flex flex-col items-center justify-center space-y-1">
-                             <div className="flex items-center text-[10px] font-bold text-slate-500">
-                                <span className="bg-slate-50 px-1.5 py-0.5 rounded border border-slate-100">{formatDate(ad.createdAt || ad.startDate)}</span>
+                             <div className="flex items-center text-[10px] text-slate-500">
+                                <span className="font-medium text-slate-400 mr-1 text-[9px] uppercase">From:</span>
+                                <span className="bg-slate-100 px-2 py-0.5 rounded font-semibold text-slate-700">{formatDate(ad.createdAt || ad.startDate)}</span>
                              </div>
-                             <div className="flex items-center text-[10px] font-black text-rose-500">
-                                <span className="bg-rose-50 px-1.5 py-0.5 rounded border border-rose-100">{formatDate(ad.endDate)}</span>
+                             <div className="flex items-center text-[10px]">
+                                <span className="font-medium text-slate-400 mr-1 text-[9px] uppercase">To:</span>
+                                <span className={`px-2 py-0.5 rounded font-black ${
+                                  isExpired 
+                                    ? 'bg-rose-50 text-rose-600 border border-rose-100' 
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                                }`}>
+                                  {formatDate(ad.endDate)}
+                                </span>
                              </div>
                           </div>
                         </td>
 
                         {/* Actions */}
-                        <td className="px-5 py-4 text-right">
-                          <button 
-                            onClick={() => handleDeleteAd(ad.id)} 
-                            className="p-2 bg-slate-50 border border-slate-100 rounded-lg text-slate-400 hover:bg-white hover:text-rose-600 hover:shadow-sm hover:border-rose-200 transition-all ml-auto"
-                            title="Delete Ad"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
-                          </button>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button 
+                              onClick={() => setSelectedAdForView(ad)}
+                              className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-all shadow-sm"
+                              title="View Ad Details"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteAd(ad.id)} 
+                              className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-all shadow-sm"
+                              title="Delete Ad"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -594,6 +792,193 @@ export const OpenAds = () => {
             </div>
           </div>
         </div>
+
+        {/* View / Details Modal */}
+        {selectedAdForView && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+            <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 my-8">
+              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 font-black">
+                    <Layers className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                      <span>Ad Details</span>
+                      <span className="text-xs font-mono font-bold bg-slate-200/70 text-slate-600 px-2 py-0.5 rounded-full">
+                        #{selectedAdForView.id ? selectedAdForView.id.slice(0, 8) : ''}
+                      </span>
+                    </h2>
+                    <p className="text-xs font-medium text-slate-400">Complete campaign specifications and live preview</p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedAdForView(null)} 
+                  className="p-2 hover:bg-slate-200/60 text-slate-400 hover:text-slate-700 rounded-full transition-colors"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+                {/* Banner Preview */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Banner Preview</span>
+                    {selectedAdForView.redirectUrl && (
+                      <a 
+                        href={selectedAdForView.redirectUrl.startsWith('http') ? selectedAdForView.redirectUrl : `https://${selectedAdForView.redirectUrl}`} 
+                        target="_blank" 
+                        rel="noreferrer"
+                        className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1"
+                      >
+                        <Globe className="w-3.5 h-3.5" /> Visit Target URL <ArrowUpRight className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+                  <div className="w-full aspect-[2.4/1] bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 relative shadow-inner flex items-center justify-center">
+                    {(selectedAdForView.img || selectedAdForView.imageUrl) ? (
+                      <img 
+                        src={selectedAdForView.img || selectedAdForView.imageUrl} 
+                        alt="Ad preview" 
+                        className="w-full h-full object-cover" 
+                      />
+                    ) : (
+                      <div className="text-center text-slate-400">
+                        <ImageIcon className="w-10 h-10 mx-auto mb-1 text-slate-300" />
+                        <span className="text-xs font-bold">No Image Banner Uploaded</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Status & Key Metrics Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Status</span>
+                    {(() => {
+                      const st = getAdStatus(selectedAdForView);
+                      return (
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-black ${
+                          st.status === 'Active' ? 'bg-emerald-500 text-white' : 'bg-rose-100 text-rose-700'
+                        }`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${st.status === 'Active' ? 'bg-white animate-pulse' : 'bg-rose-500'}`} />
+                          {st.status}
+                        </span>
+                      );
+                    })()}
+                  </div>
+
+                  <div className="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Source App</span>
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-black bg-indigo-50 text-indigo-700 border border-indigo-100">
+                      {selectedAdForView.sourceApp || 'Services'}
+                    </span>
+                  </div>
+
+                  <div className="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Amount Paid</span>
+                    <span className="text-sm font-black text-emerald-600">
+                      ₹{selectedAdForView.amountPaid || selectedAdForView.paymentAmount || '0'}
+                    </span>
+                  </div>
+
+                  <div className="p-3 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-bold uppercase text-slate-400 block mb-1">Time Remaining</span>
+                    {(() => {
+                      const st = getAdStatus(selectedAdForView);
+                      if (st.daysLeft === null) return <span className="text-xs text-slate-500 font-bold">N/A</span>;
+                      return (
+                        <span className={`text-xs font-black ${st.daysLeft > 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                          {st.daysLeft > 0 ? `${st.daysLeft} days` : `Expired`}
+                        </span>
+                      );
+                    })()}
+                  </div>
+                </div>
+
+                {/* Ad Content */}
+                <div className="p-4 bg-slate-50/70 border border-slate-200/80 rounded-2xl space-y-2">
+                  <h4 className="text-sm font-black text-slate-900">{selectedAdForView.title || 'Untitled Campaign'}</h4>
+                  <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-wrap">
+                    {selectedAdForView.description || 'No detailed description provided for this advertisement.'}
+                  </p>
+                </div>
+
+                {/* Target Scope and Date Details */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2 flex items-center gap-1">
+                      <MapPin className="w-3.5 h-3.5" /> Target Scope
+                    </span>
+                    <p className="text-sm font-black text-slate-800">
+                      {selectedAdForView.targetType === 'state' 
+                        ? `${selectedAdForView.targetState || 'All'} (State Wide)`
+                        : selectedAdForView.targetType === 'district'
+                          ? `${selectedAdForView.targetDistrict || 'All'} (District Wide)`
+                          : selectedAdForView.pincodeCount > 1 
+                            ? `${selectedAdForView.pincodeCount} Targeted Pincodes`
+                            : `Pincode: ${selectedAdForView.pincode || selectedAdForView.pincodeInput || 'All'}`}
+                    </p>
+                    {selectedAdForView.pincodes && Array.isArray(selectedAdForView.pincodes) && selectedAdForView.pincodes.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                        {selectedAdForView.pincodes.map((pin, i) => (
+                          <span key={i} className="text-[10px] font-mono bg-white border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded">
+                            {pin}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-2 flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5" /> Campaign Schedule
+                    </span>
+                    <div className="space-y-1.5 text-xs">
+                      <div className="flex justify-between">
+                        <span className="text-slate-400 font-bold">Start Date:</span>
+                        <span className="font-black text-slate-700">{formatDate(selectedAdForView.createdAt || selectedAdForView.startDate)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-400 font-bold">Expiry Date:</span>
+                        <span className="font-black text-rose-600">{formatDate(selectedAdForView.endDate)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Advertiser details */}
+                <div className="p-4 bg-slate-50 border border-slate-100 rounded-2xl flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center font-black text-slate-700 text-sm">
+                      {usersMap[selectedAdForView.userId]?.name?.slice(0, 2)?.toUpperCase() || 'AD'}
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase text-slate-400 block">Advertiser</span>
+                      <h5 className="text-sm font-black text-slate-800">
+                        {selectedAdForView.userId === 'system' ? 'System Admin' : (usersMap[selectedAdForView.userId]?.name || 'Unknown User')}
+                      </h5>
+                      <p className="text-xs font-semibold text-slate-500">
+                        {usersMap[selectedAdForView.userId]?.phoneNumber || selectedAdForView.phoneNumber || 'No phone provided'}
+                      </p>
+                    </div>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      const adId = selectedAdForView.id;
+                      setSelectedAdForView(null);
+                      handleDeleteAd(adId);
+                    }}
+                    className="px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-xs font-bold flex items-center gap-1.5 border border-rose-200 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Delete Ad
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Add Modal */}
         {showAddModal && (
@@ -634,28 +1019,18 @@ export const OpenAds = () => {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  {/* Title */}
+                  {/* Mobile Number (Optional) */}
                   <div className="col-span-2">
-                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Ad Title *</label>
+                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">
+                      Mobile Number (Optional - shows Call button on ad)
+                    </label>
                     <input
-                      type="text"
-                      value={form.title}
-                      onChange={(e) => setForm(prev => ({ ...prev, title: e.target.value }))}
+                      type="tel"
+                      value={form.phoneNumber}
+                      onChange={(e) => setForm(prev => ({ ...prev, phoneNumber: e.target.value.replace(/[^0-9+]/g, '') }))}
                       className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-bold text-slate-900 text-sm"
-                      placeholder="e.g. Special Discount on AC Cleaning"
-                      required
-                    />
-                  </div>
-
-                  {/* Description */}
-                  <div className="col-span-2">
-                    <label className="block text-xs font-black text-slate-400 uppercase tracking-widest mb-1.5">Description</label>
-                    <textarea
-                      value={form.description}
-                      onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
-                      className="w-full px-4 py-3 bg-slate-50 border-2 border-slate-100 rounded-xl focus:border-blue-500 focus:ring-0 transition-all font-semibold text-slate-700 text-sm resize-none"
-                      placeholder="e.g. Avail 30% discount on all AC maintenance services this summer..."
-                      rows={2}
+                      placeholder="e.g. 9876543210"
+                      maxLength={15}
                     />
                   </div>
 

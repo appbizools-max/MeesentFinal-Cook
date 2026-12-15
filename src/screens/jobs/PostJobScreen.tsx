@@ -1,5 +1,5 @@
 // Urgency buttons contrast enhanced
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -22,8 +22,11 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-icons';
-import { collection, addDoc, serverTimestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '../../services/firebase';
+import { collection, addDoc, serverTimestamp, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { auth, db, storage } from '../../services/firebase';
+import { ref, uploadBytes, uploadFile, getDownloadURL } from '../../services/firebase-storage-compat';
+import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { RAZORPAY_CONFIG } from '../../config/razorpay';
 import * as Location from 'expo-location';
 import { geohashForLocation } from '../../services/geofire';
@@ -128,7 +131,7 @@ const getPincodesForLocation = (loc: string): string[] => {
 
 // JOB_CATEGORIES now loaded dynamically from Firestore via useJobCategories hook
 
-const JOB_TYPES = ['Full Time', 'Part Time', 'Contract', 'Freelance', 'Internship', 'Work From Home'];
+const JOB_TYPES = ['Full Time', 'Part Time', 'Full time / Part time', 'Contract', 'Freelance', 'Internship', 'Work From Home'];
 const SALARY_TYPES = ['Per Month', 'Per Year', 'Per Hour', 'Project Basis'];
 
 // Custom Input Field Component
@@ -167,9 +170,40 @@ const InputField = ({ label, icon, placeholder, value, onChangeText, required = 
     )}
   </View>
 );
-export default function PostJobScreen({ navigation }: any) {
+export default function PostJobScreen({ navigation, route }: any) {
   const insets = useSafeAreaInsets();
   const { categories: JOB_CATEGORIES } = useJobCategories();
+  const [postMode, setPostMode] = useState<'job' | 'interview'>(route?.params?.initialMode === 'interview' ? 'interview' : 'job');
+  const [interviewImage, setInterviewImage] = useState<string | null>(null);
+  const [pendingInterview, setPendingInterview] = useState<any | null>(null);
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setPendingInterview(null);
+      return;
+    }
+    const q = query(
+      collection(db, 'interviews'),
+      where('postedBy', '==', uid),
+      where('status', '==', 'Pending')
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        if (!snap.empty) {
+          const docSnap = snap.docs[0];
+          setPendingInterview({ id: docSnap.id, ...docSnap.data() });
+        } else {
+          setPendingInterview(null);
+        }
+      },
+      () => {
+        setPendingInterview(null);
+      }
+    );
+    return () => unsub();
+  }, []);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [jobType, setJobType] = useState('');
@@ -208,6 +242,7 @@ export default function PostJobScreen({ navigation }: any) {
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [vacancies, setVacancies] = useState('1');
+  const [gender, setGender] = useState<'Both' | 'Male' | 'Female' | 'Other'>('Both');
   const [qualification, setQualification] = useState('');
   const [pincodeLoading, setPincodeLoading] = useState(false);
   const [pincodeLocality, setPincodeLocality] = useState('');
@@ -388,7 +423,7 @@ export default function PostJobScreen({ navigation }: any) {
   const [searchDistrictQuery, setSearchDistrictQuery] = useState('');
   const [selectedState, setSelectedState] = useState<'Andhra Pradesh' | 'Telangana' | null>(null);
 
-  // Job Expiry Date States (Maximum 2 Months / 60 Days from today)
+  // Expiry Date States (Default 2 Months / 60 Days from posting date, max 60 days)
   const maxAllowedExpiryDate = useMemo(() => {
     const d = new Date();
     d.setDate(d.getDate() + 60);
@@ -405,13 +440,13 @@ export default function PostJobScreen({ navigation }: any) {
 
   const [selectedExpiryDate, setSelectedExpiryDate] = useState<Date>(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 90); // Default to 90 days
+    d.setDate(d.getDate() + 60);
     return d;
   });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [tempCalendarDate, setTempCalendarDate] = useState<Date>(() => {
     const d = new Date();
-    d.setDate(d.getDate() + 90);
+    d.setDate(d.getDate() + 60);
     return d;
   });
   const [calendarMonth, setCalendarMonth] = useState<Date>(() => new Date());
@@ -502,8 +537,110 @@ export default function PostJobScreen({ navigation }: any) {
     }
   };
 
+  const handlePickInterviewImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission Required', 'Please allow photo library access to upload an interview poster.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [9, 10],
+        quality: 0.85,
+      });
+      if (!result.canceled && result.assets?.[0]?.uri) {
+        let finalUri = result.assets[0].uri;
+        try {
+          const manipulated = await ImageManipulator.manipulateAsync(
+            finalUri,
+            [{ resize: { width: 900, height: 1000 } }],
+            { compress: 0.72, format: ImageManipulator.SaveFormat.JPEG }
+          );
+          if (manipulated?.uri) finalUri = manipulated.uri;
+        } catch {
+          // fallback to original uri if manipulation fails
+        }
+        setInterviewImage(finalUri);
+      }
+    } catch {
+      Toast.show({ type: 'error', text1: 'Error', text2: 'Failed to pick interview image' });
+    }
+  };
+
+  const handlePostInterview = async () => {
+    const userId = auth.currentUser?.uid;
+    if (!userId) {
+      Toast.show({ type: 'error', text1: 'Not logged in', text2: 'Please log in to post an interview.' });
+      return;
+    }
+    if (!interviewImage) {
+      Alert.alert('Missing Image', 'Please upload an interview poster image (900 × 1000 px).');
+      return;
+    }
+    if (!location && !pincode.trim()) {
+      Alert.alert('Missing Location', 'Please enter a pincode or select a district.');
+      return;
+    }
+
+    const phoneRegex = /^[6-9]\d{9}$/;
+    if (contactNumber.trim() && !phoneRegex.test(contactNumber.trim())) {
+      Alert.alert('Invalid Call Number', 'Please enter a valid 10-digit mobile number or leave it blank.');
+      return;
+    }
+    if (whatsappNumber.trim() && !phoneRegex.test(whatsappNumber.trim())) {
+      Alert.alert('Invalid WhatsApp Number', 'Please enter a valid 10-digit WhatsApp number or leave it blank.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const filename = `interviews/${userId}/interview_${Date.now()}.jpg`;
+      const storageRef = ref(storage, filename);
+      try {
+        await uploadFile(storageRef, interviewImage);
+      } catch {
+        const res = await fetch(interviewImage);
+        const blob = await res.blob();
+        await uploadBytes(storageRef, blob);
+      }
+      const downloadUrl = await getDownloadURL(storageRef);
+
+      const finalExpiryDate = new Date(selectedExpiryDate);
+      finalExpiryDate.setHours(23, 59, 59, 999);
+      const safeExpiry = finalExpiryDate > maxAllowedExpiryDate ? maxAllowedExpiryDate : finalExpiryDate;
+
+      await addDoc(collection(db, 'interviews'), {
+        imageUrl: downloadUrl,
+        contactNumber: contactNumber.trim(),
+        whatsappNumber: whatsappNumber.trim(),
+        pincode: pincode.trim(),
+        constituency: constituency.trim(),
+        district: districtName,
+        state: stateName,
+        location: location || districtName || '',
+        postedBy: userId,
+        source: 'User',
+        status: 'Pending',
+        expiryDate: safeExpiry,
+        createdAt: serverTimestamp(),
+      });
+
+      setInterviewImage(null);
+      Alert.alert(
+        'Submitted for Review',
+        'Your interview poster has been submitted and is waiting for admin review. You can post the next image once it is approved or rejected.'
+      );
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'Failed to submit interview');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handlePostJob = async () => {
-    if (!title || !category || !location || !minSalary.trim() || !description || !qualification || !company || !jobType || !contactNumber || !whatsappNumber || !address || !pincode.trim() || !constituency.trim()) {
+    if (!title || !category || !location || !minSalary.trim() || !company || !jobType || !contactNumber || !whatsappNumber || !address || !pincode.trim() || !constituency.trim()) {
       Alert.alert('Missing Details', 'Please fill in all the required fields (including Minimum Salary, Pincode, Constituency, Full Address, Call Contact Number and WhatsApp Number) to continue.');
       return;
     }
@@ -525,17 +662,6 @@ export default function PostJobScreen({ navigation }: any) {
     }
     if (!phoneRegex.test(whatsappNumber.trim())) {
       Alert.alert('Invalid WhatsApp Number', 'Please enter a valid 10-digit mobile number for WhatsApp.');
-      return;
-    }
-
-    const now = new Date();
-    if (selectedExpiryDate <= now) {
-      Alert.alert('Invalid Expiry Date', 'Please select a future date for the job expiry.');
-      return;
-    }
-
-    if (selectedExpiryDate > maxAllowedExpiryDate) {
-      Alert.alert('Expiry Limit Exceeded', 'Job expiry date cannot exceed 2 months (60 days) from today.');
       return;
     }
 
@@ -697,14 +823,10 @@ export default function PostJobScreen({ navigation }: any) {
 
       const hash = geohashForLocation([finalLat, finalLng]);
 
-      // Calculate expiry date from user selection (normalized to end of that day 23:59:59)
+      // Expiry date from calendar (default 60 days / 2 months from posting date, capped at 60 days)
       const expiryDate = new Date(selectedExpiryDate);
       expiryDate.setHours(23, 59, 59, 999);
-      // Hard cap: maximum 90 days from today
-      const maxCap = new Date();
-      maxCap.setDate(maxCap.getDate() + 90);
-      maxCap.setHours(23, 59, 59, 999);
-      const finalExpiryDate = expiryDate > maxCap ? maxCap : expiryDate;
+      const finalExpiryDate = expiryDate > maxAllowedExpiryDate ? maxAllowedExpiryDate : expiryDate;
 
       const formattedSalary = maxSalaryNum > 0
         ? `₹${minSalaryNum.toLocaleString()} - ₹${maxSalaryNum.toLocaleString()}`
@@ -749,6 +871,7 @@ export default function PostJobScreen({ navigation }: any) {
         applicationsCount: 0,
         paymentId: paymentId || '',
         vacancies: Number(vacancies) || 1,
+        gender,
       });
 
       // Add notification record to Firestore so all users see it in Recent Notifications / Recent Govt Notifications
@@ -817,8 +940,10 @@ export default function PostJobScreen({ navigation }: any) {
             <Ionicons name="arrow-back" size={22} color="#1e293b" />
           </TouchableOpacity>
           <View style={styles.headerTextContainer}>
-            <Text style={styles.headerTitle}>Post a Job</Text>
-            <Text style={styles.headerSubtitle}>Reach the right talent. <Text style={{ color: '#0035a0' }}>It's free to post!</Text></Text>
+            <Text style={styles.headerTitle}>{postMode === 'interview' ? 'Post Interview' : 'Post a Job'}</Text>
+            <Text style={styles.headerSubtitle}>
+              {postMode === 'interview' ? 'Upload 900×1000 poster for admin approval' : <>Reach the right talent. <Text style={{ color: '#0035a0' }}>It's free to post!</Text></>}
+            </Text>
           </View>
         </View>
       </TouchableWithoutFeedback>
@@ -831,6 +956,242 @@ export default function PostJobScreen({ navigation }: any) {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          {/* Mode Toggle: Post a Job vs Post Interview */}
+          <View style={{ flexDirection: 'row', backgroundColor: '#f1f5f9', borderRadius: 12, padding: 4, marginHorizontal: 15, marginTop: 14, marginBottom: 4, gap: 6 }}>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setPostMode('job')}
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 10,
+                borderRadius: 9,
+                gap: 6,
+                backgroundColor: postMode === 'job' ? '#0035a0' : 'transparent',
+              }}
+            >
+              <Ionicons name="briefcase-outline" size={15} color={postMode === 'job' ? '#ffffff' : '#475569'} />
+              <Text style={{ fontSize: 13, fontWeight: '800', color: postMode === 'job' ? '#ffffff' : '#475569' }}>Post a Job</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setPostMode('interview')}
+              style={{
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 10,
+                borderRadius: 9,
+                gap: 6,
+                backgroundColor: postMode === 'interview' ? '#0035a0' : 'transparent',
+              }}
+            >
+              <Ionicons name="images-outline" size={15} color={postMode === 'interview' ? '#ffffff' : '#475569'} />
+              <Text style={{ fontSize: 13, fontWeight: '800', color: postMode === 'interview' ? '#ffffff' : '#475569' }}>Post Interview</Text>
+            </TouchableOpacity>
+          </View>
+
+          {postMode === 'interview' ? (
+            pendingInterview ? (
+              <View style={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 32 }}>
+                <View
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 18,
+                    padding: 20,
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    alignItems: 'center',
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 2 },
+                    shadowOpacity: 0.05,
+                    shadowRadius: 8,
+                    elevation: 2,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: '#FEF3C7',
+                      paddingHorizontal: 14,
+                      paddingVertical: 6,
+                      borderRadius: 20,
+                      gap: 6,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <Ionicons name="hourglass-outline" size={16} color="#D97706" />
+                    <Text style={{ fontSize: 12, fontWeight: '800', color: '#B45309' }}>
+                      WAITING FOR ADMIN REVIEW
+                    </Text>
+                  </View>
+
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#0F172A', textAlign: 'center', marginBottom: 8 }}>
+                    Interview Poster Submitted
+                  </Text>
+                  <Text style={{ fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 20, marginBottom: 18 }}>
+                    Your interview poster has been submitted and is currently under admin review. Once it is approved or rejected, you will be notified and can post your next interview image.
+                  </Text>
+
+                  {pendingInterview.imageUrl ? (
+                    <View
+                      style={{
+                        width: '100%',
+                        aspectRatio: 9 / 10,
+                        borderRadius: 14,
+                        overflow: 'hidden',
+                        backgroundColor: '#F8FAFC',
+                        borderWidth: 1,
+                        borderColor: '#E2E8F0',
+                        marginBottom: 16,
+                      }}
+                    >
+                      <Image
+                        source={{ uri: pendingInterview.imageUrl }}
+                        style={{ width: '100%', height: '100%' }}
+                        resizeMode="cover"
+                      />
+                    </View>
+                  ) : null}
+
+                  {pendingInterview.location ? (
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 16 }}>
+                      📍 {pendingInterview.constituency ? `${pendingInterview.constituency}, ` : ''}{pendingInterview.location}
+                    </Text>
+                  ) : null}
+
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => navigation.goBack()}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#0035a0',
+                      paddingVertical: 13,
+                      borderRadius: 12,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>Back to Home</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+            <View style={{ paddingHorizontal: 15, paddingTop: 14, gap: 14 }}>
+              {/* Interview Poster Upload (900 x 1000) */}
+              <View style={styles.inputWrapper}>
+                <Text style={styles.inputLabel}>Interview Image <Text style={{ color: '#2563EB' }}>* (900 × 1000 px)</Text></Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={handlePickInterviewImage}
+                  style={{
+                    width: '100%',
+                    aspectRatio: 9 / 10,
+                    backgroundColor: '#f8fafc',
+                    borderRadius: 16,
+                    borderWidth: 1.5,
+                    borderStyle: 'dashed',
+                    borderColor: '#cbd5e1',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {interviewImage ? (
+                    <Image source={{ uri: interviewImage }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  ) : (
+                    <View style={{ alignItems: 'center', padding: 20 }}>
+                      <Ionicons name="cloud-upload-outline" size={44} color="#0035a0" />
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#0035a0', marginTop: 8 }}>Upload Interview Poster</Text>
+                      <Text style={{ fontSize: 11, color: '#64748b', marginTop: 4, textAlign: 'center' }}>
+                        Recommended size: 900 × 1000 px (Portrait)
+                      </Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Location / Pincode */}
+              <View style={styles.row}>
+                <View style={styles.halfWidth}>
+                  <InputField
+                    label="Pincode *" icon="mail-outline" placeholder="6-digit pincode"
+                    value={pincode} onChangeText={handlePincodeChange} keyboardType="numeric" maxLength={6}
+                    rightContent={isPincodeLoading ? <ActivityIndicator size="small" color="#2563EB" /> : null}
+                  />
+                </View>
+                <View style={styles.halfWidth}>
+                  <InputField
+                    label="Constituency" icon="navigate-circle-outline" placeholder="e.g. Tirupati"
+                    value={constituency} onChangeText={setConstituency}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.inputWrapper}>
+                <Text style={styles.inputLabel}>District / Location *</Text>
+                <TouchableOpacity
+                  style={styles.inputContainer}
+                  activeOpacity={0.7}
+                  onPress={() => setActiveModal('location')}
+                >
+                  <Ionicons name="location" size={18} color="#64748B" style={{ marginLeft: 14, marginRight: 8 }} />
+                  <Text style={[styles.dropdownField, !location && { color: '#94a3b8' }]}>
+                    {location || 'Select district'}
+                  </Text>
+                  <Ionicons name="chevron-down" size={18} color="#94a3b8" style={{ marginRight: 14 }} />
+                </TouchableOpacity>
+              </View>
+
+              {/* Optional Contact & WhatsApp Numbers */}
+              <View style={styles.row}>
+                <View style={styles.halfWidth}>
+                  <InputField
+                    label="Call Number (Optional)" icon="call" placeholder="10-digit number"
+                    value={contactNumber} onChangeText={setContactNumber} keyboardType="numeric" maxLength={10}
+                  />
+                </View>
+                <View style={styles.halfWidth}>
+                  <InputField
+                    label="WhatsApp (Optional)" icon="logo-whatsapp" placeholder="10-digit number"
+                    value={whatsappNumber} onChangeText={setWhatsappNumber} keyboardType="numeric" maxLength={10}
+                  />
+                </View>
+              </View>
+              <Text style={{ fontSize: 11, color: '#64748b', marginTop: -8 }}>
+                Call and WhatsApp icons will only appear on your interview poster if you enter these numbers.
+              </Text>
+
+              {/* Expiry Date Calendar (Default 2 Months / 60 Days, Max 2 Months) */}
+              <View style={styles.inputWrapper}>
+                <Text style={styles.inputLabel}>
+                  Expiry Date <Text style={{ color: '#2563EB' }}>* (Default 2 Months, Max 60 Days)</Text>
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setTempCalendarDate(new Date(selectedExpiryDate));
+                    setCalendarMonth(new Date(selectedExpiryDate));
+                    setShowDatePickerModal(true);
+                  }}
+                  style={styles.inputContainer}
+                >
+                  <Ionicons name="calendar-outline" size={18} color="#64748B" style={{ marginLeft: 14, marginRight: 8 }} />
+                  <View style={{ flex: 1, justifyContent: 'center' }}>
+                    <Text style={styles.dropdownField}>
+                      {selectedExpiryDate.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                    </Text>
+                  </View>
+                  <Ionicons name="calendar" size={18} color="#2563EB" style={{ marginRight: 14 }} />
+                </TouchableOpacity>
+              </View>
+            </View>
+            )
+          ) : (
+            <>
           {/* Live Preview Toggle Header Button */}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 15, marginTop: 12, marginBottom: 4 }}>
             <TouchableOpacity
@@ -875,11 +1236,6 @@ export default function PostJobScreen({ navigation }: any) {
                       </Text>
                     </View>
                   ) : null}
-                  <View style={{ backgroundColor: '#fef2f2', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#fecaca' }}>
-                    <Text style={{ fontSize: 10, color: '#dc2626', fontWeight: '700' }}>
-                      📅 Expires: {selectedExpiryDate.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </Text>
-                  </View>
                 </View>
                 
                 <View style={{ height: 1, backgroundColor: '#f1f5f9', marginVertical: 10 }} />
@@ -1064,6 +1420,35 @@ export default function PostJobScreen({ navigation }: any) {
                   </View>
                 </View>
 
+                {/* Gender Preference */}
+                <View style={styles.inputWrapper}>
+                  <Text style={styles.inputLabel}>Gender Preference</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {(['Both', 'Male', 'Female', 'Other'] as const).map((g) => {
+                      const active = gender === g;
+                      return (
+                        <TouchableOpacity
+                          key={g}
+                          activeOpacity={0.8}
+                          onPress={() => setGender(g)}
+                          style={{
+                            paddingHorizontal: 14,
+                            paddingVertical: 8,
+                            borderRadius: 10,
+                            borderWidth: 1.5,
+                            borderColor: active ? '#2563EB' : '#e2e8f0',
+                            backgroundColor: active ? '#EFF6FF' : '#f8fafc',
+                          }}
+                        >
+                          <Text style={{ fontSize: 13, fontWeight: active ? '800' : '600', color: active ? '#2563EB' : '#475569' }}>
+                            {g}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
                 {/* Salary Range (Min to Max) with Frequency & 20k+ Premium Seeker Banner */}
                 <View style={styles.inputWrapper}>
                   <Text style={styles.inputLabel}>Salary Range (Per Month) <Text style={{ color: '#2563EB' }}>*</Text></Text>
@@ -1101,30 +1486,6 @@ export default function PostJobScreen({ navigation }: any) {
                   </View>
                 </View>
 
-                {/* Job Expiry Date Input (Max 2 Months) */}
-                <View style={styles.inputWrapper}>
-                  <Text style={styles.inputLabel}>
-                    Job Expiry Date <Text style={{ color: '#2563EB' }}>* (Max 2 Months)</Text>
-                  </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      setTempCalendarDate(new Date(selectedExpiryDate));
-                      setCalendarMonth(new Date(selectedExpiryDate));
-                      setShowDatePickerModal(true);
-                    }}
-                    style={styles.inputContainer}
-                  >
-                    <Ionicons name="calendar-outline" size={18} color="#64748B" style={{ marginLeft: 14, marginRight: 8 }} />
-                    <View style={{ flex: 1, justifyContent: 'center' }}>
-                      <Text style={styles.dropdownField}>
-                        {selectedExpiryDate.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
-                      </Text>
-                    </View>
-                    <Ionicons name="calendar" size={18} color="#2563EB" style={{ marginRight: 14 }} />
-                  </TouchableOpacity>
-                </View>
-
                 {/* Contact numbers row */}
                 <View style={styles.row}>
                   <View style={styles.halfWidth}>
@@ -1149,14 +1510,14 @@ export default function PostJobScreen({ navigation }: any) {
 
                 {/* Job Qualification */}
                 <View style={styles.inputWrapper}>
-                  <Text style={styles.inputLabel}>Job Qualification <Text style={{ color: '#2563EB' }}>*</Text></Text>
+                  <Text style={styles.inputLabel}>Job Qualification <Text style={{ fontSize: 11, fontWeight: '500', color: '#94a3b8' }}>(Optional)</Text></Text>
                   <View style={styles.textAreaContainer}>
                     <View style={styles.textAreaHeader}>
                       <Ionicons name="ribbon-outline" size={18} color="#64748B" style={{ marginLeft: 10, marginTop: 10 }} />
                     </View>
                     <TextInput
                       style={styles.textAreaInput}
-                      placeholder="What qualifications, certifications, or skills are required for this role?"
+                      placeholder="What qualifications, certifications, or skills are required for this role? (Optional)"
                       placeholderTextColor="#94a3b8"
                       multiline
                       textAlignVertical="top"
@@ -1201,14 +1562,14 @@ export default function PostJobScreen({ navigation }: any) {
 
                 {/* Job Description */}
                 <View style={styles.inputWrapper}>
-                  <Text style={styles.inputLabel}>Job Description <Text style={{ color: '#2563EB' }}>*</Text></Text>
+                  <Text style={styles.inputLabel}>Job Description <Text style={{ fontSize: 11, fontWeight: '500', color: '#94a3b8' }}>(Optional)</Text></Text>
                   <View style={styles.textAreaContainer}>
                     <View style={styles.textAreaHeader}>
                       <Ionicons name="document-text-outline" size={18} color="#64748B" style={{ marginLeft: 10, marginTop: 10 }} />
                     </View>
                     <TextInput
                       style={styles.textAreaInput}
-                      placeholder="Describe the role, responsibilities, and requirements in detail..."
+                      placeholder="Describe the role, responsibilities, and requirements in detail... (Optional)"
                       placeholderTextColor="#94a3b8"
                       multiline
                       textAlignVertical="top"
@@ -1254,6 +1615,32 @@ export default function PostJobScreen({ navigation }: any) {
             </>
           )}
 
+          {/* Expiry Date Calendar for Job Posting (Default 2 Months / 60 Days, Max 2 Months) */}
+          <View style={{ paddingHorizontal: 15, marginTop: 6, marginBottom: 12 }}>
+            <View style={styles.inputWrapper}>
+              <Text style={styles.inputLabel}>
+                Job Expiry Date <Text style={{ color: '#2563EB' }}>* (Default 2 Months, Max 60 Days)</Text>
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setTempCalendarDate(new Date(selectedExpiryDate));
+                  setCalendarMonth(new Date(selectedExpiryDate));
+                  setShowDatePickerModal(true);
+                }}
+                style={styles.inputContainer}
+              >
+                <Ionicons name="calendar-outline" size={18} color="#64748B" style={{ marginLeft: 14, marginRight: 8 }} />
+                <View style={{ flex: 1, justifyContent: 'center' }}>
+                  <Text style={styles.dropdownField}>
+                    {selectedExpiryDate.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
+                  </Text>
+                </View>
+                <Ionicons name="calendar" size={18} color="#2563EB" style={{ marginRight: 14 }} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Top Visibility Upgrade Card */}
           <LinearGradient colors={['#EFF6FF', '#DBEAFE']} style={styles.upgradeCard}>
             <View style={styles.upgradeIconCol}>
@@ -1262,7 +1649,7 @@ export default function PostJobScreen({ navigation }: any) {
               </View>
             </View>
             <View style={styles.upgradeContent}>
-              <Text style={styles.upgradeTitle}>Top Visibility Upgrade</Text>
+              <Text style={styles.upgradeTitle}>Top Visibility Upgrade <Text style={{ fontSize: 11, fontWeight: '800', color: '#1E293B' }}>(Optional)</Text></Text>
               <View style={styles.upgradeTags}>
                 <View style={styles.priceTag}><Text style={styles.priceTagText}>₹{topVisibilityPrice}</Text></View>
                 <Text style={styles.daysText}>30 Days</Text>
@@ -1281,22 +1668,27 @@ export default function PostJobScreen({ navigation }: any) {
           </LinearGradient>
 
           {/* Urgent Hiring Checkbox has been moved to the top section */}
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
 
       {/* Sticky Footer - lifted cleanly above the system navigation safe area */}
+      {!(postMode === 'interview' && pendingInterview) && (
       <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
         <View style={[styles.stickyFooter, { paddingBottom: Math.max(insets.bottom, 16) + 8 }]}>
           <View style={styles.footerInner}>
             <TouchableOpacity
               style={[styles.postBtn, loading && { opacity: 0.7 }]}
-              onPress={handlePostJob}
+              onPress={postMode === 'interview' ? handlePostInterview : handlePostJob}
               disabled={loading}
             >
               {loading ? <ActivityIndicator color="white" /> : (
                 <>
                   <Text style={styles.postBtnText}>
-                    {isTopVisibility ? 'Pay & Post Job' : 'Post Job for Free'}
+                    {postMode === 'interview'
+                      ? 'Submit Interview for Approval'
+                      : isTopVisibility ? 'Pay & Post Job' : 'Post Job for Free'}
                   </Text>
                   <View style={styles.postBtnArrow}>
                     <Ionicons name="arrow-forward" size={16} color="#2563EB" />
@@ -1313,6 +1705,7 @@ export default function PostJobScreen({ navigation }: any) {
           </View>
         </View>
       </TouchableWithoutFeedback>
+      )}
 
 
 
@@ -1505,7 +1898,7 @@ export default function PostJobScreen({ navigation }: any) {
         </View>
       </Modal>
 
-      {/* Custom Expiry Date Picker Modal (Max 2 Months) */}
+      {/* Expiry Date Picker Modal (Default 2 Months, Max 60 Days) */}
       <Modal visible={showDatePickerModal} animationType="fade" transparent={true}>
         <View style={styles.modalOverlay}>
           <TouchableOpacity
@@ -1514,7 +1907,6 @@ export default function PostJobScreen({ navigation }: any) {
             onPress={() => setShowDatePickerModal(false)}
           />
           <View style={[styles.modalContent, { maxWidth: 360, padding: 18 }]}>
-            {/* Modal Header */}
             <View style={styles.modalHeader}>
               <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
                 <View style={[styles.modalIconBadge, { backgroundColor: '#eff6ff' }]}>
@@ -1522,20 +1914,16 @@ export default function PostJobScreen({ navigation }: any) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.modalTitle}>Select Expiry Date</Text>
-                  <Text style={styles.modalSubtitle}>Max 2 months (60 days) from today</Text>
+                  <Text style={styles.modalSubtitle}>Default 2 months (max 60 days from today)</Text>
                 </View>
               </View>
-              <TouchableOpacity
-                style={styles.modalCloseBtn}
-                onPress={() => setShowDatePickerModal(false)}
-              >
+              <TouchableOpacity style={styles.modalCloseBtn} onPress={() => setShowDatePickerModal(false)}>
                 <Ionicons name="close" size={18} color="#64748b" />
               </TouchableOpacity>
             </View>
 
             <View style={styles.modalHeaderDivider} />
 
-            {/* Month Navigation */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 10 }}>
               <TouchableOpacity
                 onPress={() => {
@@ -1544,16 +1932,10 @@ export default function PostJobScreen({ navigation }: any) {
                   const currentM = new Date();
                   currentM.setDate(1);
                   currentM.setHours(0, 0, 0, 0);
-                  if (newM >= currentM) {
-                    setCalendarMonth(newM);
-                  }
+                  if (newM >= currentM) setCalendarMonth(newM);
                 }}
                 disabled={calendarMonth.getMonth() === new Date().getMonth() && calendarMonth.getFullYear() === new Date().getFullYear()}
-                style={{
-                  padding: 8,
-                  borderRadius: 8,
-                  opacity: (calendarMonth.getMonth() === new Date().getMonth() && calendarMonth.getFullYear() === new Date().getFullYear()) ? 0.3 : 1
-                }}
+                style={{ padding: 8, opacity: (calendarMonth.getMonth() === new Date().getMonth() && calendarMonth.getFullYear() === new Date().getFullYear()) ? 0.3 : 1 }}
               >
                 <Ionicons name="chevron-back" size={20} color="#1e293b" />
               </TouchableOpacity>
@@ -1569,34 +1951,21 @@ export default function PostJobScreen({ navigation }: any) {
                   const maxM = new Date();
                   maxM.setMonth(maxM.getMonth() + 2);
                   maxM.setDate(28);
-                  if (newM <= maxM) {
-                    setCalendarMonth(newM);
-                  }
+                  if (newM <= maxM) setCalendarMonth(newM);
                 }}
-                disabled={
-                  (calendarMonth.getFullYear() * 12 + calendarMonth.getMonth()) >=
-                  (new Date().getFullYear() * 12 + new Date().getMonth() + 2)
-                }
-                style={{
-                  padding: 8,
-                  borderRadius: 8,
-                  opacity: ((calendarMonth.getFullYear() * 12 + calendarMonth.getMonth()) >= (new Date().getFullYear() * 12 + new Date().getMonth() + 2)) ? 0.3 : 1
-                }}
+                disabled={(calendarMonth.getFullYear() * 12 + calendarMonth.getMonth()) >= (new Date().getFullYear() * 12 + new Date().getMonth() + 2)}
+                style={{ padding: 8, opacity: ((calendarMonth.getFullYear() * 12 + calendarMonth.getMonth()) >= (new Date().getFullYear() * 12 + new Date().getMonth() + 2)) ? 0.3 : 1 }}
               >
                 <Ionicons name="chevron-forward" size={20} color="#1e293b" />
               </TouchableOpacity>
             </View>
 
-            {/* Days of week header */}
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 8 }}>
               {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d, i) => (
-                <Text key={i} style={{ width: 38, textAlign: 'center', fontSize: 11, fontWeight: '700', color: '#94a3b8' }}>
-                  {d}
-                </Text>
+                <Text key={i} style={{ width: 38, textAlign: 'center', fontSize: 11, fontWeight: '700', color: '#94a3b8' }}>{d}</Text>
               ))}
             </View>
 
-            {/* Calendar Grid */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
               {(() => {
                 const year = calendarMonth.getFullYear();
@@ -1604,61 +1973,26 @@ export default function PostJobScreen({ navigation }: any) {
                 const firstDayIndex = new Date(year, month, 1).getDay();
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
                 const cells = [];
-
-                // Blank cells for preceding days
                 for (let i = 0; i < firstDayIndex; i++) {
                   cells.push(<View key={`blank-${i}`} style={{ width: '14.28%', height: 36 }} />);
                 }
-
-                // Days cells
                 for (let day = 1; day <= daysInMonth; day++) {
                   const thisDate = new Date(year, month, day);
                   thisDate.setHours(12, 0, 0, 0);
-
-                  const isPast = thisDate < minAllowedExpiryDate;
-                  const isBeyondMax = thisDate > maxAllowedExpiryDate;
-                  const isDisabled = isPast || isBeyondMax;
+                  const isDisabled = thisDate < minAllowedExpiryDate || thisDate > maxAllowedExpiryDate;
                   const isSelected =
                     tempCalendarDate.getFullYear() === year &&
                     tempCalendarDate.getMonth() === month &&
                     tempCalendarDate.getDate() === day;
-
                   cells.push(
                     <TouchableOpacity
                       key={`day-${day}`}
                       disabled={isDisabled}
-                      onPress={() => {
-                        const newD = new Date(year, month, day);
-                        setTempCalendarDate(newD);
-                      }}
-                      style={{
-                        width: '14.28%',
-                        height: 36,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                      }}
+                      onPress={() => setTempCalendarDate(new Date(year, month, day))}
+                      style={{ width: '14.28%', height: 36, justifyContent: 'center', alignItems: 'center' }}
                     >
-                      <View
-                        style={{
-                          width: 30,
-                          height: 30,
-                          borderRadius: 15,
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          backgroundColor: isSelected ? '#2563EB' : 'transparent',
-                        }}
-                      >
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontWeight: isSelected ? '800' : '600',
-                            color: isSelected
-                              ? '#ffffff'
-                              : isDisabled
-                              ? '#cbd5e1'
-                              : '#1e293b',
-                          }}
-                        >
+                      <View style={{ width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: isSelected ? '#2563EB' : 'transparent' }}>
+                        <Text style={{ fontSize: 12, fontWeight: isSelected ? '800' : '600', color: isSelected ? '#ffffff' : isDisabled ? '#cbd5e1' : '#1e293b' }}>
                           {day}
                         </Text>
                       </View>
@@ -1669,7 +2003,6 @@ export default function PostJobScreen({ navigation }: any) {
               })()}
             </View>
 
-            {/* Selected Date Summary & Confirm Action */}
             <View style={{ marginTop: 14, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9' }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
                 <Text style={{ fontSize: 11, color: '#64748b', fontWeight: '600' }}>Expires on:</Text>
@@ -1677,33 +2010,16 @@ export default function PostJobScreen({ navigation }: any) {
                   {tempCalendarDate.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
                 </Text>
               </View>
-
               <View style={{ flexDirection: 'row', gap: 10 }}>
-                <TouchableOpacity
-                  onPress={() => setShowDatePickerModal(false)}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                    backgroundColor: '#f1f5f9',
-                    alignItems: 'center',
-                  }}
-                >
+                <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: '#f1f5f9', alignItems: 'center' }}>
                   <Text style={{ fontSize: 12, fontWeight: '700', color: '#475569' }}>Cancel</Text>
                 </TouchableOpacity>
-
                 <TouchableOpacity
                   onPress={() => {
                     setSelectedExpiryDate(tempCalendarDate);
                     setShowDatePickerModal(false);
                   }}
-                  style={{
-                    flex: 1,
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                    backgroundColor: '#2563EB',
-                    alignItems: 'center',
-                  }}
+                  style={{ flex: 1, paddingVertical: 10, borderRadius: 10, backgroundColor: '#2563EB', alignItems: 'center' }}
                 >
                   <Text style={{ fontSize: 12, fontWeight: '800', color: '#ffffff' }}>Confirm Date</Text>
                 </TouchableOpacity>

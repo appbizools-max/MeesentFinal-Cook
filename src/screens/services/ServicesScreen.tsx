@@ -424,6 +424,18 @@ export default function ServicesScreen({ route, navigation }: any) {
 
 
 
+  const getCategoryTitle = (cat: any) => {
+    if (!cat) return '';
+    const key = `categories.${cat.id}`;
+    const trans = t(key);
+    return !trans || trans === key || trans.startsWith('categories.') ? (cat.name || cat.id) : trans;
+  };
+
+  const getCategoryIconUri = (cat: any) => {
+    const uri = cat?.icon8 || cat?.imageUrl || (typeof cat?.icon === 'string' && cat.icon.startsWith('http') ? cat.icon : '');
+    return uri || '';
+  };
+
   const getSubKey = (sub: string) => {
     try {
       const safeSub = sub ? String(sub) : '';
@@ -509,32 +521,49 @@ export default function ServicesScreen({ route, navigation }: any) {
           </View>
         </View>
 
-        {/* Horizontal Tabs with Icons */}
-        <View style={styles.tabsWrapper}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
+      </SafeAreaView>
+
+      <View style={styles.splitContainer}>
+        {/* Left Vertical Category Sidebar */}
+        <View style={styles.leftSidebar}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingVertical: 8, paddingBottom: 80 + insets.bottom }}
+          >
             {['all', ...ALL_CATEGORIES.map(c => c.id)].map((id) => {
               const cat = ALL_CATEGORIES.find(c => c.id === id);
-              const translatedTab = id === 'all' ? t('services.all_tab') : (cat ? t(`categories.${cat.id}`) : id);
+              const translatedTab = id === 'all' ? t('services.all_tab') : (cat ? getCategoryTitle(cat) : id);
               const isActive = activeTabId === id;
+              const iconUri = getCategoryIconUri(cat);
 
               return (
                 <TouchableOpacity
                   key={id}
                   onPress={() => setActiveTabId(id)}
-                  style={styles.tabItem}
+                  style={[styles.sidebarItem, isActive && styles.sidebarItemActive]}
+                  activeOpacity={0.8}
                 >
-                  <View style={[styles.tabContent, isActive && styles.tabContentActive]}>
-                    {cat && <Image source={{ uri: cat.icon8 }} style={styles.tabIcon} />}
-                    <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
-                      {translatedTab}
-                    </Text>
+                  {isActive && <View style={styles.sidebarActiveBar} />}
+                  <View style={[styles.sidebarIconCircle, isActive && styles.sidebarIconCircleActive]}>
+                    {id === 'all' ? (
+                      <Ionicons name="grid" size={20} color={isActive ? '#0035a0' : '#64748b'} />
+                    ) : iconUri ? (
+                      <Image source={{ uri: iconUri }} style={styles.sidebarIconImg} />
+                    ) : (
+                      <Ionicons name="apps" size={20} color={isActive ? '#0035a0' : '#64748b'} />
+                    )}
                   </View>
+                  <Text style={[styles.sidebarLabel, isActive && styles.sidebarLabelActive]} numberOfLines={2}>
+                    {translatedTab}
+                  </Text>
                 </TouchableOpacity>
               );
             })}
           </ScrollView>
         </View>
-      </SafeAreaView>
+
+        {/* Right Content Area */}
+        <View style={styles.rightContent}>
 
       {searchQuery.trim().length > 0 ? (
         /* ── Vendor Search Results ── */
@@ -635,8 +664,12 @@ export default function ServicesScreen({ route, navigation }: any) {
               <View key={category.id} style={styles.section}>
                 <View style={styles.gridContainer}>
                   <View style={styles.sectionHeaderRow}>
-                    <Image source={{ uri: category.icon8 }} style={styles.sectionIcon} />
-                    <Text style={styles.sectionHeader}>{t(`categories.${category.id}`)}</Text>
+                    {getCategoryIconUri(category) ? (
+                      <Image source={{ uri: getCategoryIconUri(category) }} style={styles.sectionIcon} />
+                    ) : (
+                      <Ionicons name="apps" size={20} color="#0035a0" style={{ marginRight: 8 }} />
+                    )}
+                    <Text style={styles.sectionHeader}>{getCategoryTitle(category)}</Text>
                     <View style={styles.countBadge}>
                       <Text style={styles.countText}>{category.subCategories.length}</Text>
                     </View>
@@ -656,13 +689,15 @@ export default function ServicesScreen({ route, navigation }: any) {
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
                 onMomentumScrollEnd={(e) => {
-                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 40));
+                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 108));
                   setActiveBannerIndex(index);
                 }}
                 style={{ height: 180 }}
               >
-                {vendorBanners.map((banner: any, index: number) => (
-                  <View key={banner.id || index} style={{ width: width - 40, height: 180, position: 'relative' }}>
+                {vendorBanners.map((banner: any, index: number) => {
+                  const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                  return (
+                  <View key={banner.id || index} style={{ width: width - 108, height: 180, position: 'relative' }}>
                     <Image
                       source={{ uri: banner.imageUrl || banner.image || '' }}
                       style={{ width: '100%', height: '100%', borderRadius: 24 }}
@@ -675,11 +710,22 @@ export default function ServicesScreen({ route, navigation }: any) {
                         </Text>
                       </View>
                     ) : null}
+                    {bannerPhone ? (
+                      <TouchableOpacity
+                        style={{ position: 'absolute', bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: '#16a34a', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, gap: 4, elevation: 4 }}
+                        activeOpacity={0.85}
+                        onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                      >
+                        <Ionicons name="call" size={12} color="#ffffff" />
+                        <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>Call</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
-                ))}
+                  );
+                })}
               </ScrollView>
               {vendorBanners.length > 1 && (
-                <View style={{ position: 'absolute', bottom: 12, right: 16, flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                <View style={{ position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' }}>
                   {vendorBanners.map((_, i) => (
                     <View
                       key={i}
@@ -713,6 +759,8 @@ export default function ServicesScreen({ route, navigation }: any) {
           <View style={{ height: 100 }} />
         </ScrollView>
       )}
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -786,9 +834,73 @@ const styles = StyleSheet.create({
   tabIndicator: {
     display: 'none',
   },
+  splitContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+  },
+  leftSidebar: {
+    width: 84,
+    backgroundColor: '#f8fafc',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+  },
+  sidebarItem: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    position: 'relative',
+  },
+  sidebarItemActive: {
+    backgroundColor: '#ffffff',
+  },
+  sidebarActiveBar: {
+    position: 'absolute',
+    right: 0,
+    top: 8,
+    bottom: 8,
+    width: 3.5,
+    backgroundColor: '#0035a0',
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
+  },
+  sidebarIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  sidebarIconCircleActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#0035a0',
+  },
+  sidebarIconImg: {
+    width: 26,
+    height: 26,
+  },
+  sidebarLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 13,
+  },
+  sidebarLabelActive: {
+    fontWeight: '800',
+    color: '#0035a0',
+  },
+  rightContent: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
   contentPadding: {
-    paddingHorizontal: 15,
-    paddingTop: 18,
+    paddingHorizontal: 12,
+    paddingTop: 14,
   },
   section: {
     marginBottom: 24,
@@ -832,7 +944,7 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: (width - 45) / 2,
+    width: '48%',
     paddingVertical: 8,
     paddingHorizontal: 2,
     marginBottom: 8,

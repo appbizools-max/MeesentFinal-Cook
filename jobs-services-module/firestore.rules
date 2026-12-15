@@ -269,5 +269,10 @@ service cloud.firestore {
     match /employees/{employeeId} {
       allow read, write: if true;
     }
+
+    // Interviews (900x1000 image posters with admin approval)
+    match /interviews/{interviewId} {
+      allow read, write: if true;
+    }
   }
 }

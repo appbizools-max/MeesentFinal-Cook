@@ -31,7 +31,7 @@ import {
   Accuracy
 } from 'expo-location';
 import { ALL_CATEGORIES } from '../../data/categories';
-import { ALL_PRODUCTS } from '../../data/products';
+import { ALL_PRODUCTS, subscribeProducts } from '../../data/products';
 
 export default function VendorRegistrationScreen({ navigation, route }: any) {
   const insets = useSafeAreaInsets();
@@ -94,6 +94,11 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
 
   // Modal states
   const [showSubModal, setShowSubModal] = useState(false);
+  const [liveProducts, setLiveProducts] = useState<any[]>(() => [...ALL_PRODUCTS]);
+
+  useEffect(() => {
+    return subscribeProducts(setLiveProducts);
+  }, []);
   const [subSearchQuery, setSubSearchQuery] = useState('');
   const [showImageRemoveModal, setShowImageRemoveModal] = useState(false);
   const [imageToRemove, setImageToRemove] = useState<number | null>(null);
@@ -303,7 +308,7 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
   };
 
   const allSubCategoriesWithParent = React.useMemo(() => {
-    const source: any[] = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
+    const source: any[] = type === 'service' ? ALL_CATEGORIES : liveProducts;
     const flattened: { subCategory: string; parentCategory: string; baseCategory?: string; isMicro?: boolean }[] = [];
     source.forEach(cat => {
       (cat.subCategories || []).forEach((sub: string) => {
@@ -329,7 +334,7 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
       });
     });
     return flattened;
-  }, [type]);
+  }, [type, liveProducts]);
 
   const subCategoriesToDisplay = (() => {
     const query = subSearchQuery.toLowerCase();
@@ -339,7 +344,7 @@ export default function VendorRegistrationScreen({ navigation, route }: any) {
         item.parentCategory.toLowerCase().includes(query)
       );
     }
-    const source: any[] = type === 'service' ? ALL_CATEGORIES : ALL_PRODUCTS;
+    const source: any[] = type === 'service' ? ALL_CATEGORIES : liveProducts;
     const found = source.find(c => c.name === category);
     if (!found) return [];
 

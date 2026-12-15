@@ -27,6 +27,7 @@ import JobsSidebar from '../../components/JobsSidebar';
 import PremiumLockModal from '../../components/PremiumLockModal';
 import { useJobCategories } from '../../hooks/useDynamicCategories';
 import AdMobJobCard from '../../components/ads/AdMobJobCard';
+import CachedPosterImage, { prefetchImages } from '../../components/CachedPosterImage';
 
 const isJobGenuine = (item: any) => {
   if (!item) return false;
@@ -104,8 +105,10 @@ const ALL_LOCATIONS = ['All Locations', ...AP_DISTRICTS, ...TELANGANA_DISTRICTS]
 
 // JOB_CATEGORIES now loaded dynamically from Firestore via useJobCategories hook
 
-const JOB_TYPES = ['All Types', 'Full Time', 'Part Time', 'Contract', 'Freelance', 'Internship', 'Work From Home'];
+const JOB_TYPES = ['All Types', 'Full Time', 'Part Time', 'Full time / Part time', 'Contract', 'Freelance', 'Internship', 'Work From Home'];
 const EXPERIENCE_RANGES = ['All Experience', 'Fresher', '1-2 Years', '2-5 Years', '5+ Years'];
+
+let sessionListShowingAllLocations = false;
 
 export default function JobsListScreen({ route, navigation }: any) {
   const { t } = useTranslation();
@@ -122,7 +125,11 @@ export default function JobsListScreen({ route, navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [userCity, setUserCity] = useState<string | null>(null);
   const [userDistrict, setUserDistrict] = useState<string>('');
+  const [userPincode, setUserPincode] = useState<string>('');
   const [hasSetDefaultLocation, setHasSetDefaultLocation] = useState(false);
+  const [privateViewTab, setPrivateViewTab] = useState<'jobs' | 'interviews'>('jobs');
+  const [interviews, setInterviews] = useState<any[]>([]);
+  const [selectedInterview, setSelectedInterview] = useState<any>(null);
 
   // Filter States
   const [selectedLocation, setSelectedLocation] = useState<string>('All Locations');
@@ -255,6 +262,42 @@ export default function JobsListScreen({ route, navigation }: any) {
   const [lockModalVisible, setLockModalVisible] = useState(false);
   const [lockedJobData, setLockedJobData] = useState<any>(null);
 
+  const handleShare = async (jobItem: any) => {
+    if (!jobItem) return;
+    try {
+      const playStoreUrl = `https://play.google.com/store/apps/details?id=com.messent.app&hl=en_IN`;
+      const titleText = jobItem.title || 'Job Opening';
+      const companyText = isGovtJob(jobItem) ? '' : (jobItem.company ? `\n🏢 Company: ${jobItem.company}` : ''); // Omit company for government jobs
+
+      let salaryVal = '';
+      if (jobItem.minSalary && jobItem.maxSalary) {
+        salaryVal = `₹${Number(jobItem.minSalary).toLocaleString()} - ₹${Number(jobItem.maxSalary).toLocaleString()}${jobItem.salaryType ? ` / ${jobItem.salaryType.replace('Per ', '')}` : ' / Month'}`;
+      } else if (jobItem.minSalary) {
+        salaryVal = `₹${Number(jobItem.minSalary).toLocaleString()}+${jobItem.salaryType ? ` / ${jobItem.salaryType.replace('Per ', '')}` : ' / Month'}`;
+      } else if (jobItem.salary) {
+        const trimmed = jobItem.salary.toString().trim();
+        salaryVal = trimmed.startsWith('₹') ? trimmed : `₹${trimmed}`;
+      }
+      const salaryText = salaryVal ? `\n💰 Salary: ${salaryVal}` : '';
+      const constStr = (jobItem.constituency || '').toString().trim();
+      const locStr = (jobItem.location || '').toString().trim();
+      const combinedLoc = constStr && locStr && !locStr.toLowerCase().includes(constStr.toLowerCase())
+        ? `${constStr}, ${locStr}`
+        : (locStr || constStr);
+      const locationText = combinedLoc ? `\n📍 Location: ${combinedLoc}` : '';
+
+      const shareContent = `💼 Job Title: ${titleText}${companyText}${salaryText}${locationText}\n\n📲 View on Meesent App:\n${playStoreUrl}`;
+
+      await Share.share({
+        message: shareContent,
+        title: titleText,
+        url: playStoreUrl,
+      });
+    } catch (error) {
+      console.error('Error sharing job:', error);
+    }
+  };
+
   const handleJobPress = (clickedJob: any) => {
     const isPremium = seekerPlanActive && seekerPlanExpiry && (seekerPlanExpiry.toDate ? seekerPlanExpiry.toDate() : new Date(seekerPlanExpiry)) > new Date();
 
@@ -319,6 +362,9 @@ export default function JobsListScreen({ route, navigation }: any) {
           setUserCity(city);
           setUserDistrict(city.toLowerCase());
         }
+        if (data?.pincode) {
+          setUserPincode(String(data.pincode).trim());
+        }
         setSeekerPlanActive(data?.seekerPlanActive || false);
         setSeekerPlanExpiry(data?.seekerPlanExpiry || null);
       }
@@ -328,10 +374,10 @@ export default function JobsListScreen({ route, navigation }: any) {
     return () => unsubscribeUser();
   }, []);
 
-  // Auto-set location to user's city as the default when loaded
+  // Auto-set location to user's city as the default when loaded (unless user already loaded all locations)
   useEffect(() => {
     if (userCity && !hasSetDefaultLocation) {
-      setSelectedLocation(userCity);
+      setSelectedLocation(sessionListShowingAllLocations ? 'All Locations' : userCity);
       setHasSetDefaultLocation(true);
     }
   }, [userCity, hasSetDefaultLocation]);
@@ -374,20 +420,21 @@ export default function JobsListScreen({ route, navigation }: any) {
         ...doc.data()
       }));
 
+      const now = new Date();
       const visibleSortedJobs = allJobs
         .filter((j: any) => {
-          if (j.status === 'Hidden' || j.status === 'Inactive') return false;
+          if (j.status === 'Hidden' || j.status === 'Inactive' || j.status === 'Expired') return false;
 
-          // 90 days expiry limit for User-posted jobs
-          if (j.source === 'User' || j.postedBy) {
-            if (j.expiryDate) {
-              const exp = j.expiryDate.toDate ? j.expiryDate.toDate() : new Date(j.expiryDate);
-              if (exp < new Date()) return false;
-            } else if (j.createdAt) {
-              const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
-              const diffDays = (new Date().getTime() - created.getTime()) / (1000 * 3600 * 24);
-              if (diffDays > 90) return false;
-            }
+          // Check expiryDate or lastDate for all jobs (including Govt jobs)
+          const rawExp = j.expiryDate || j.lastDate;
+          if (rawExp) {
+            const exp = rawExp.toDate ? rawExp.toDate() : new Date(typeof rawExp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawExp.trim()) ? `${rawExp.trim()}T23:59:59` : rawExp);
+            if (!isNaN(exp.getTime()) && exp < now) return false;
+          } else if ((j.source === 'User' || j.postedBy) && j.createdAt) {
+            // 60 days fallback expiry limit for User-posted jobs without explicit expiryDate
+            const created = j.createdAt.toDate ? j.createdAt.toDate() : new Date(j.createdAt);
+            const diffDays = (now.getTime() - created.getTime()) / (1000 * 3600 * 24);
+            if (diffDays > 60) return false;
           }
           return true;
         })
@@ -398,10 +445,12 @@ export default function JobsListScreen({ route, navigation }: any) {
           const getDistrict = (loc: string) => (loc || '').split(',')[0].trim().toLowerCase();
           const aDistrict = getDistrict(a.location);
           const bDistrict = getDistrict(b.location);
-          const aInDistrict = userDistrict && (aDistrict.includes(userDistrict) || userDistrict.includes(aDistrict));
-          const bInDistrict = userDistrict && (bDistrict.includes(userDistrict) || userDistrict.includes(bDistrict));
+          const aPinMatch = !!(userPincode && (a.pincode === userPincode || (a.location || '').includes(userPincode)));
+          const bPinMatch = !!(userPincode && (b.pincode === userPincode || (b.location || '').includes(userPincode)));
+          const aInDistrict = aPinMatch || !!(userDistrict && (aDistrict.includes(userDistrict) || userDistrict.includes(aDistrict)));
+          const bInDistrict = bPinMatch || !!(userDistrict && (bDistrict.includes(userDistrict) || userDistrict.includes(bDistrict)));
 
-          // Priority 1: Top Visibility + user's district → absolute top
+          // Priority 1: Top Visibility + user's pincode/district → absolute top
           if (a.isTopVisibility && aInDistrict && !(b.isTopVisibility && bInDistrict)) return -1;
           if (b.isTopVisibility && bInDistrict && !(a.isTopVisibility && aInDistrict)) return 1;
 
@@ -409,7 +458,11 @@ export default function JobsListScreen({ route, navigation }: any) {
           if (a.isTopVisibility && !b.isTopVisibility) return -1;
           if (!a.isTopVisibility && b.isTopVisibility) return 1;
 
-          // Priority 3: User's district jobs first
+          // Priority 3: User's exact pincode first
+          if (aPinMatch && !bPinMatch) return -1;
+          if (!aPinMatch && bPinMatch) return 1;
+
+          // Priority 4: User's district jobs next
           if (aInDistrict && !bInDistrict) return -1;
           if (!aInDistrict && bInDistrict) return 1;
 
@@ -420,6 +473,7 @@ export default function JobsListScreen({ route, navigation }: any) {
         });
 
       setJobs(visibleSortedJobs);
+      prefetchImages(visibleSortedJobs.slice(0, 10).map((j: any) => j.imageUrl));
       setLoading(false);
       setRefreshing(false);
     }, (error) => {
@@ -429,7 +483,31 @@ export default function JobsListScreen({ route, navigation }: any) {
     });
 
     return () => unsubscribe();
-  }, [userDistrict, seekerPlanActive, seekerPlanExpiry]);
+  }, [userDistrict, userPincode, seekerPlanActive, seekerPlanExpiry]);
+
+  useEffect(() => {
+    const qInt = query(collection(db, 'interviews'));
+    const unsubInt = onSnapshot(
+      qInt,
+      (snapshot) => {
+        const now = new Date();
+        const raw = snapshot.docs
+          .map((d: any) => ({ id: d.id, ...d.data() }))
+          .filter((item: any) => {
+            if (item.status !== 'Approved' || !item.imageUrl) return false;
+            if (item.expiryDate) {
+              const exp = item.expiryDate.toDate ? item.expiryDate.toDate() : new Date(item.expiryDate);
+              if (!isNaN(exp.getTime()) && exp < now) return false;
+            }
+            return true;
+          });
+        setInterviews(raw);
+        prefetchImages(raw.slice(0, 10).map((i: any) => i.imageUrl));
+      },
+      (err) => console.error('Error fetching interviews in JobsList:', err)
+    );
+    return () => unsubInt();
+  }, []);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -492,9 +570,10 @@ export default function JobsListScreen({ route, navigation }: any) {
     } else if (isPrivateCategory && currentUserId && job.postedBy === currentUserId) {
       matchesLocation = true; // always show own posted jobs
     } else {
-      // Use fuzzy district match (same as Recent Notifications)
+      // Use pincode match (when viewing user's city) or fuzzy district match
       const districtFilter = selectedLocationBase || selectedLocationLower;
-      matchesLocation = districtMatches(job.location || '', districtFilter);
+      const matchesUserPin = !!(userPincode && userCity && selectedLocation === userCity && (job.pincode === userPincode || (job.location || '').includes(userPincode)));
+      matchesLocation = matchesUserPin || districtMatches(job.location || '', districtFilter);
     }
 
     // 3. Category Filter
@@ -530,21 +609,22 @@ export default function JobsListScreen({ route, navigation }: any) {
       matchesSource = job.source === 'User' || job.source !== 'Admin' || (job.category && !isGovtJob(job));
     }
 
-    // 3.2. Government Sub-Filter (Paperkey, Result, Jobs)
+    // 3.2. Government Sub-Filter (Paperkey/Key, Result, Hall Ticket, Post/Jobs)
     let matchesGovtFilter = true;
-    if (isGovernmentCategory && selectedGovtFilter !== 'All' && selectedGovtFilter !== 'All Govt' && selectedGovtFilter !== '') {
+    if (isGovernmentCategory && selectedGovtFilter && selectedGovtFilter !== 'All' && selectedGovtFilter !== 'All Govt') {
       const jobType = (job.jobType || job.type || job.subCategory || '').toLowerCase();
+      const jobTitle = (job.title || '').toLowerCase();
       const filterType = selectedGovtFilter.toLowerCase();
-      if (filterType === 'paperkey') {
-        matchesGovtFilter = jobType.includes('paper') || jobType.includes('key') || jobType.includes('exam');
-      } else if (filterType === 'result') {
-        matchesGovtFilter = jobType.includes('result') || jobType.includes('outcome');
-      } else if (filterType === 'hall ticket') {
-        matchesGovtFilter = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall');
-      } else if (filterType === 'jobs' || filterType === 'post') {
-        const isPaperKey = jobType.includes('paper') || jobType.includes('key') || jobType.includes('exam');
-        const isResult = jobType.includes('result') || jobType.includes('outcome');
-        const isHallTicket = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall');
+      if (filterType === 'paperkey' || filterType === 'key' || filterType === 'answer keys') {
+        matchesGovtFilter = jobType.includes('key') || jobType.includes('paper') || jobType.includes('exam') || jobTitle.includes('key') || jobTitle.includes('answer key');
+      } else if (filterType === 'result' || filterType === 'results') {
+        matchesGovtFilter = jobType.includes('result') || jobType.includes('outcome') || jobTitle.includes('result');
+      } else if (filterType === 'hall ticket' || filterType === 'hall tickets') {
+        matchesGovtFilter = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall') || jobTitle.includes('hall ticket') || jobTitle.includes('admit card');
+      } else if (filterType === 'jobs' || filterType === 'post' || filterType === 'posts') {
+        const isPaperKey = jobType.includes('paper') || jobType.includes('key') || jobType.includes('exam') || jobTitle.includes('key');
+        const isResult = jobType.includes('result') || jobType.includes('outcome') || jobTitle.includes('result');
+        const isHallTicket = jobType.includes('hall ticket') || jobType.includes('hallticket') || jobType.includes('admit card') || jobType.includes('hall') || jobTitle.includes('hall ticket');
         matchesGovtFilter = !isPaperKey && !isResult && !isHallTicket;
       }
     }
@@ -606,26 +686,12 @@ export default function JobsListScreen({ route, navigation }: any) {
       return (
         <View key={item.id || index}>
           <View style={styles.socialMediaFeedCard}>
-          {/* Header Badges Bar */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-              <View style={{ backgroundColor: '#0035a0', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 }}>
-                <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>{item.category || selectedCategoryFilter}</Text>
-              </View>
-              {subCategoryTag ? (
-                <View style={{ backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, borderWidth: 1, borderColor: '#bfdbfe' }}>
-                  <Text style={{ color: '#1d4ed8', fontSize: 11, fontWeight: '700' }}>{subCategoryTag}</Text>
-                </View>
-              ) : null}
-            </View>
-          </View>
-
           {/* 1. Large Hero Image */}
           {item.imageUrl ? (
-            <Image
-              source={{ uri: item.imageUrl }}
+            <CachedPosterImage
+              uri={item.imageUrl}
               style={styles.socialMediaHeroImage}
-              resizeMode="contain"
+              resizeMode="cover"
             />
           ) : (
             <View style={[styles.socialMediaHeroImage, { backgroundColor: '#0035a0', justifyContent: 'center', alignItems: 'center', borderRadius: 12, marginVertical: 8, height: 130 }]}>
@@ -779,16 +845,23 @@ export default function JobsListScreen({ route, navigation }: any) {
 
             {/* Meta items bar */}
             <View style={styles.cardMetaRow}>
-              <View style={styles.cardMetaItem}>
+              <View style={[styles.cardMetaItem, { flexShrink: 1 }]}>
                 <Ionicons name="location" size={12} color="#3b82f6" />
-                <Text style={[styles.cardMetaText, { color: '#475569' }]}>
-                  {item.location?.split(',')[0]}
+                <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={2}>
+                  {(() => {
+                    const constStr = (item.constituency || '').toString().trim();
+                    const locStr = (item.location || item.district || '').toString().trim();
+                    if (constStr && locStr && !locStr.toLowerCase().includes(constStr.toLowerCase())) {
+                      return `${constStr}, ${locStr}`;
+                    }
+                    return locStr || constStr;
+                  })()}
                 </Text>
               </View>
               <View style={styles.cardMetaDivider} />
               <View style={styles.cardMetaItem}>
                 <Ionicons name="briefcase" size={12} color="#f59e0b" />
-                <Text style={[styles.cardMetaText, { color: '#475569' }]}>
+                <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
                   {item.experience || t('jobs_list.fresher')}
                 </Text>
               </View>
@@ -797,7 +870,7 @@ export default function JobsListScreen({ route, navigation }: any) {
                   <View style={styles.cardMetaDivider} />
                   <View style={styles.cardMetaItem}>
                     <Ionicons name="people" size={12} color="#10b981" />
-                    <Text style={[styles.cardMetaText, { color: '#475569' }]}>
+                    <Text style={[styles.cardMetaText, { color: '#475569' }]} numberOfLines={1}>
                       {item.vacancies} {item.vacancies === 1 ? 'Vacancy' : 'Vacancies'}
                     </Text>
                   </View>
@@ -809,9 +882,9 @@ export default function JobsListScreen({ route, navigation }: any) {
 
         {/* Card Footer (Salary & View Details) */}
         <View style={styles.cardFooter}>
-          <View style={styles.cardSalaryContainer}>
+          <View style={[styles.cardSalaryContainer, { flex: 1, marginRight: 8 }]}>
             <Text style={styles.cardSalaryLabel}>{t('jobs_list.est_salary')}</Text>
-            <Text style={styles.cardSalaryValue}>
+            <Text style={styles.cardSalaryValue} numberOfLines={1}>
               {item.salary || t('jobs_list.negotiable')}
               {item.salaryType ? (
                 <Text style={styles.salaryTypeSuffix}>
@@ -853,9 +926,55 @@ export default function JobsListScreen({ route, navigation }: any) {
     setSelectedCategoryFilter(isGovernmentCategory ? 'All Govt' : 'All Categories');
     setSelectedType('All Types');
     setSelectedExperience('All Experience');
-    setSelectedGovtFilter('All');
+    setSelectedGovtFilter('');
     setSearchQuery('');
   };
+
+  const filteredInterviews = React.useMemo(() => {
+    const locTerm = (userDistrict || userCity || '').toLowerCase().trim();
+    const q = searchQuery.trim().toLowerCase();
+    return interviews
+      .filter((item: any) => {
+        if (selectedLocation !== 'All Locations') {
+          const matchesUserPin = !!(userPincode && userCity && selectedLocation === userCity && (item.pincode === userPincode || (item.location || '').includes(userPincode)));
+          const itemLoc = `${item.location || ''} ${item.district || ''} ${item.constituency || ''}`.toLowerCase();
+          if (!matchesUserPin && !itemLoc.includes(selectedLocation.toLowerCase())) return false;
+        }
+        if (q) {
+          const hay = `${item.location || ''} ${item.district || ''} ${item.constituency || ''} ${item.pincode || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a: any, b: any) => {
+        if (userPincode) {
+          const aPin = a.pincode === userPincode || (a.location || '').includes(userPincode);
+          const bPin = b.pincode === userPincode || (b.location || '').includes(userPincode);
+          if (aPin && !bPin) return -1;
+          if (!aPin && bPin) return 1;
+        }
+        if (locTerm) {
+          const aMatch = `${a.location || ''} ${a.district || ''}`.toLowerCase().includes(locTerm);
+          const bMatch = `${b.location || ''} ${b.district || ''}`.toLowerCase().includes(locTerm);
+          if (aMatch && !bMatch) return -1;
+          if (!aMatch && bMatch) return 1;
+        }
+        const tA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : new Date(a.createdAt || 0).getTime();
+        const tB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : new Date(b.createdAt || 0).getTime();
+        return tB - tA;
+      });
+  }, [interviews, selectedLocation, searchQuery, userDistrict, userCity, userPincode]);
+
+  const hasMoreOtherLocationJobs = React.useMemo(() => {
+    if (isGovernmentCategory || selectedLocation === 'All Locations') return false;
+    const totalPrivateCount = jobs.filter(j => !isGovtJob(j)).length;
+    return totalPrivateCount > filteredJobs.length;
+  }, [isGovernmentCategory, selectedLocation, jobs, filteredJobs.length]);
+
+  const hasMoreOtherLocationInterviews = React.useMemo(() => {
+    if (isGovernmentCategory || selectedLocation === 'All Locations') return false;
+    return interviews.length > filteredInterviews.length;
+  }, [isGovernmentCategory, selectedLocation, interviews.length, filteredInterviews.length]);
 
   const listHeaderJSX = (
     <View style={{ backgroundColor: 'white', paddingBottom: 4 }}>
@@ -869,7 +988,11 @@ export default function JobsListScreen({ route, navigation }: any) {
             <Text style={styles.headerTitle} numberOfLines={1}>
               {getDisplayCategoryTitle(selectedCategoryFilter)}
             </Text>
-            <Text style={styles.headerSubtitle}>{filteredJobs.length} {t('jobs_list.vacancies')}</Text>
+            <Text style={styles.headerSubtitle}>
+              {!isGovernmentCategory && privateViewTab === 'interviews'
+                ? `${filteredInterviews.length} interviews`
+                : `${filteredJobs.length} ${t('jobs_list.vacancies')}`}
+            </Text>
           </View>
         </View>
 
@@ -912,7 +1035,7 @@ export default function JobsListScreen({ route, navigation }: any) {
             <View style={styles.unifiedBottomRow}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pillsContentInline}>
                 {/* Clear All action if active */}
-                {(selectedLocation !== 'All Locations' || selectedGovtFilter !== 'All' || searchQuery !== '') && (
+                {(selectedLocation !== 'All Locations' || (selectedGovtFilter !== '' && selectedGovtFilter !== 'All' && selectedGovtFilter !== 'All Govt') || searchQuery !== '') && (
                   <TouchableOpacity
                     style={[styles.filterPillInline, { backgroundColor: '#a9c1f2ff', borderColor: '#779be9ff' }]}
                     onPress={clearFilters}
@@ -936,28 +1059,35 @@ export default function JobsListScreen({ route, navigation }: any) {
 
                 {/* Segmented Control for Govt Sub-filters rendered as matching chips */}
                 {[
-                  { id: 'All Govt', label: 'All Govt' },
+                  { id: '', label: 'All' },
+                  { id: 'jobs', label: 'Posts' },
                   { id: 'Paperkey', label: 'Answer Keys' },
                   { id: 'Hall Ticket', label: 'Hall Tickets' },
                   { id: 'Result', label: 'Results' }
-                ].map(chip => (
-                  <TouchableOpacity
-                    key={chip.id}
-                    style={[
-                      styles.filterPillInline,
-                      selectedGovtFilter === chip.id && styles.activePillInline
-                    ]}
-                    onPress={() => setSelectedGovtFilter(selectedGovtFilter === chip.id ? '' : chip.id)}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={[
-                      styles.pillTextInline,
-                      selectedGovtFilter === chip.id && styles.activePillTextInline
-                    ]}>
-                      {chip.label}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                ].map(chip => {
+                  const isChipActive = chip.id === '' 
+                    ? (!selectedGovtFilter || selectedGovtFilter === 'All' || selectedGovtFilter === 'All Govt')
+                    : selectedGovtFilter === chip.id;
+
+                  return (
+                    <TouchableOpacity
+                      key={chip.id || 'all'}
+                      style={[
+                        styles.filterPillInline,
+                        isChipActive && styles.activePillInline
+                      ]}
+                      onPress={() => setSelectedGovtFilter(chip.id)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[
+                        styles.pillTextInline,
+                        isChipActive && styles.activePillTextInline
+                      ]}>
+                        {chip.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </ScrollView>
             </View>
           ) : (
@@ -1047,20 +1177,105 @@ export default function JobsListScreen({ route, navigation }: any) {
           </Text>
         </View>
       )}
+
+      {/* Jobs / Interviews Toggle for Private Jobs */}
+      {!isGovernmentCategory && (
+        <View style={styles.recentToggleBar}>
+          <TouchableOpacity
+            style={[styles.recentToggleBtn, privateViewTab === 'jobs' && styles.recentToggleBtnActive]}
+            onPress={() => setPrivateViewTab('jobs')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="briefcase-outline" size={14} color={privateViewTab === 'jobs' ? '#ffffff' : '#475569'} />
+            <Text style={[styles.recentToggleText, privateViewTab === 'jobs' && styles.recentToggleTextActive]}>Jobs</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.recentToggleBtn, privateViewTab === 'interviews' && styles.recentToggleBtnActive]}
+            onPress={() => setPrivateViewTab('interviews')}
+            activeOpacity={0.8}
+          >
+            <Ionicons name="images-outline" size={14} color={privateViewTab === 'interviews' ? '#ffffff' : '#475569'} />
+            <Text style={[styles.recentToggleText, privateViewTab === 'interviews' && styles.recentToggleTextActive]}>Interviews</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </View>
+  );
+
+  const renderInterviewItem = ({ item, index }: { item: any; index: number }) => (
+    <View>
+      <TouchableOpacity
+        activeOpacity={0.92}
+        onPress={() => setSelectedInterview(item)}
+        style={styles.interviewCard}
+      >
+        <CachedPosterImage uri={item.imageUrl} style={styles.interviewImage} resizeMode="cover" />
+        {(item.contactNumber || item.whatsappNumber) ? (
+          <View style={styles.interviewActionsRow}>
+            {item.contactNumber ? (
+              <TouchableOpacity
+                style={[styles.interviewIconBtn, { backgroundColor: '#0035a0' }]}
+                onPress={() => Linking.openURL(`tel:${item.contactNumber}`)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="call" size={16} color="#ffffff" />
+              </TouchableOpacity>
+            ) : null}
+            {item.whatsappNumber ? (
+              <TouchableOpacity
+                style={[styles.interviewIconBtn, { backgroundColor: '#16a34a' }]}
+                onPress={() => Linking.openURL(`https://wa.me/91${item.whatsappNumber.replace(/\D/g, '').slice(-10)}`)}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="logo-whatsapp" size={16} color="#ffffff" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
+      </TouchableOpacity>
+      {(index + 1) % 3 === 0 && (
+        <View style={{ marginVertical: 10 }}>
+          <AdMobJobCard />
+        </View>
+      )}
     </View>
   );
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
 
       <FlatList
-        data={filteredJobs}
-        renderItem={renderJobItem}
+        data={!isGovernmentCategory && privateViewTab === 'interviews' ? filteredInterviews : filteredJobs}
+        renderItem={!isGovernmentCategory && privateViewTab === 'interviews' ? renderInterviewItem : renderJobItem}
         keyExtractor={item => item.id}
         ListHeaderComponent={listHeaderJSX}
-        contentContainerStyle={{ ...styles.listContent, paddingBottom: 40 + insets.bottom, paddingTop: 4 }}
+        contentContainerStyle={{ ...styles.listContent, paddingBottom: 120 + insets.bottom, paddingTop: 4 }}
+        ListFooterComponent={
+          !isGovernmentCategory &&
+          ((privateViewTab === 'interviews' && hasMoreOtherLocationInterviews) ||
+            (privateViewTab === 'jobs' && hasMoreOtherLocationJobs)) ? (
+            <TouchableOpacity
+              style={styles.loadMoreOtherBtn}
+              onPress={() => {
+                sessionListShowingAllLocations = true;
+                setSelectedLocation('All Locations');
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="chevron-down" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={styles.loadMoreOtherText}>
+                {privateViewTab === 'interviews'
+                  ? 'Load More Interviews (Other Locations)'
+                  : 'Load More Jobs (Other Locations)'}
+              </Text>
+            </TouchableOpacity>
+          ) : null
+        }
         showsVerticalScrollIndicator={false}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
         scrollEventThrottle={16}
         decelerationRate="normal"
         refreshControl={
@@ -1080,7 +1295,9 @@ export default function JobsListScreen({ route, navigation }: any) {
             <View style={styles.emptyContainer}>
               <MaterialCommunityIcons name="text-box-search-outline" size={60} color="#E2E8F0" />
               <Text style={styles.emptyText}>
-                {isGovernmentCategory
+                {!isGovernmentCategory && privateViewTab === 'interviews'
+                  ? 'No approved interview posters available.'
+                  : isGovernmentCategory
                   ? "No government job listings available. These are managed by admin panel."
                   : "No job listings match your active filters."}
               </Text>
@@ -1088,6 +1305,54 @@ export default function JobsListScreen({ route, navigation }: any) {
           )
         }
       />
+
+      {/* Interview Full-Screen Modal */}
+      <Modal visible={selectedInterview !== null} transparent animationType="fade" onRequestClose={() => setSelectedInterview(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.88)', justifyContent: 'center', alignItems: 'center', padding: 16 }}>
+          <TouchableOpacity
+            style={{ position: 'absolute', top: 44, right: 20, zIndex: 10, padding: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 20 }}
+            onPress={() => setSelectedInterview(null)}
+          >
+            <Ionicons name="close" size={24} color="#ffffff" />
+          </TouchableOpacity>
+          {selectedInterview && (
+            <View style={{ width: '100%', maxWidth: 420, alignItems: 'center' }}>
+              <Image
+                source={{ uri: selectedInterview.imageUrl }}
+                style={{ width: '100%', aspectRatio: 9 / 10, borderRadius: 16, backgroundColor: '#0f172a' }}
+                resizeMode="contain"
+              />
+              {(selectedInterview.location || selectedInterview.district || selectedInterview.constituency) ? (
+                <Text style={{ color: '#e2e8f0', fontSize: 13, fontWeight: '600', marginTop: 10, textAlign: 'center' }}>
+                  📍 {selectedInterview.constituency ? `${selectedInterview.constituency}, ` : ''}{selectedInterview.location || selectedInterview.district}
+                </Text>
+              ) : null}
+              {(selectedInterview.contactNumber || selectedInterview.whatsappNumber) ? (
+                <View style={{ flexDirection: 'row', gap: 14, marginTop: 14 }}>
+                  {selectedInterview.contactNumber ? (
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#0035a0', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 }}
+                      onPress={() => Linking.openURL(`tel:${selectedInterview.contactNumber}`)}
+                    >
+                      <Ionicons name="call" size={18} color="#ffffff" />
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>Call</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {selectedInterview.whatsappNumber ? (
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: '#16a34a', paddingHorizontal: 18, paddingVertical: 10, borderRadius: 10 }}
+                      onPress={() => Linking.openURL(`https://wa.me/91${selectedInterview.whatsappNumber.replace(/\D/g, '').slice(-10)}`)}
+                    >
+                      <Ionicons name="logo-whatsapp" size={18} color="#ffffff" />
+                      <Text style={{ color: '#ffffff', fontWeight: '800', fontSize: 13 }}>WhatsApp</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
+          )}
+        </View>
+      </Modal>
 
       {/* Filter Selection Modal (Centered Popup) */}
       <Modal visible={filterModal !== ''} animationType="fade" transparent={true}>
@@ -1636,10 +1901,10 @@ const styles = StyleSheet.create({
   cardCompany: { fontSize: 12, fontWeight: '600', color: '#64748b', marginRight: 8 },
   cardStatusBadge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
   cardStatusText: { fontSize: 8, fontWeight: '800', textTransform: 'uppercase' },
-  cardMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  cardMetaItem: { flexDirection: 'row', alignItems: 'center' },
-  cardMetaText: { fontSize: 10, color: '#94a3b8', marginLeft: 4, fontWeight: '600' },
-  cardMetaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#cbd5e1', marginHorizontal: 6 },
+  cardMetaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6, flexWrap: 'wrap', gap: 2 },
+  cardMetaItem: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+  cardMetaText: { fontSize: 10, color: '#94a3b8', marginLeft: 4, fontWeight: '600', flexShrink: 1 },
+  cardMetaDivider: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: '#cbd5e1', marginHorizontal: 4 },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1679,10 +1944,11 @@ const styles = StyleSheet.create({
   },
   socialMediaHeroImage: {
     width: '100%',
-    height: 420,
+    aspectRatio: 9 / 10,
     borderRadius: 12,
     marginBottom: 12,
     backgroundColor: '#f8fafc',
+    overflow: 'hidden',
   },
   actionButtonsRow: {
     flexDirection: 'row',
@@ -1969,5 +2235,88 @@ const styles = StyleSheet.create({
     color: '#065f46',
     fontWeight: '600',
     flex: 1,
+  },
+  recentToggleBar: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    width: 230,
+    backgroundColor: '#f1f5f9',
+    borderRadius: 10,
+    padding: 3,
+    marginTop: 8,
+    marginBottom: 8,
+    gap: 4,
+  },
+  recentToggleBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    gap: 5,
+  },
+  recentToggleBtnActive: {
+    backgroundColor: '#0035a0',
+  },
+  recentToggleText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  recentToggleTextActive: {
+    color: '#ffffff',
+  },
+  interviewCard: {
+    width: '100%',
+    aspectRatio: 9 / 10,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#f1f5f9',
+    marginBottom: 14,
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  interviewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  interviewActionsRow: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    gap: 8,
+  },
+  interviewIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+  },
+  loadMoreOtherBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0035a0',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 12,
+    marginTop: 8,
+    marginBottom: 12,
+    alignSelf: 'center',
+  },
+  loadMoreOtherText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '800',
   },
 });

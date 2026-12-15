@@ -20,7 +20,7 @@ import RazorpayCheckout from 'react-native-razorpay';
 import { db, auth, storage } from '../../services/firebase';
 import { RAZORPAY_CONFIG } from '../../config/razorpay';
 import { collection, addDoc, serverTimestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, uploadFile, getDownloadURL } from '../../services/firebase-storage-compat';
 import Toast from 'react-native-toast-message';
 import { PINCODES } from '../../data/pincodes';
 import notificationService from '../../services/notification.service';
@@ -47,6 +47,7 @@ export default function PostAdScreen({ navigation, route }: any) {
 
   // Ad Details Form State
   const [adImage, setAdImage] = useState<string | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState<string>('');
   const [selectedPlan, setSelectedPlan] = useState<'week' | 'month'>('month');
 
   // Targeting States
@@ -268,24 +269,27 @@ export default function PostAdScreen({ navigation, route }: any) {
     endDate.setDate(endDate.getDate() + daysToAdd);
 
     let finalImageUrl: string | null = null;
-    if (adImage && (adImage.startsWith('file://') || adImage.startsWith('/') || !adImage.startsWith('http'))) {
+    if (adImage && (adImage.startsWith('file://') || adImage.startsWith('content://') || adImage.startsWith('/') || !adImage.startsWith('http'))) {
       try {
-        const response = await fetch(adImage);
-        const blob = await response.blob();
-        
         const filename = `ads/${userId}/ads_${Date.now()}.jpg`;
         const storageRef = ref(storage, filename);
-        await uploadBytes(storageRef, blob);
-        
+        try {
+          // Prefer native @react-native-firebase/storage putFile on Android/iOS
+          await uploadFile(storageRef, adImage);
+        } catch (putFileErr) {
+          // Fallback to blob upload
+          const response = await fetch(adImage);
+          const blob = await response.blob();
+          await uploadBytes(storageRef, blob);
+        }
+
         finalImageUrl = await getDownloadURL(storageRef);
-      } catch (uploadError) {
+      } catch (uploadError: any) {
         console.error('Error uploading ad image to storage:', uploadError);
-        // Do NOT save the local file:// path — it won't work on any other render.
-        // finalImageUrl stays null; the campaign will show "No image banner" placeholder.
         Toast.show({
           type: 'error',
           text1: 'Image Upload Failed',
-          text2: 'Storage permission denied. Please update Firebase Storage Rules to allow writes to ads/ folder.',
+          text2: uploadError?.message || 'Could not upload ad banner image. Please try again.',
         });
       }
     } else if (adImage && adImage.startsWith('http')) {
@@ -304,6 +308,7 @@ export default function PostAdScreen({ navigation, route }: any) {
       targetState: selectedState || '',
       title: '',
       description: '',
+      phoneNumber: phoneNumber.trim(),
       userId,
       status: 'active',
       plan: selectedPlan,
@@ -435,6 +440,20 @@ export default function PostAdScreen({ navigation, route }: any) {
             </Text>
           </View>
 
+          {/* Optional Mobile Number for Call Button */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.inputLabel}>Mobile Number (Optional - shows Call button on ad)</Text>
+            <TextInput
+              style={styles.textInput}
+              value={phoneNumber}
+              onChangeText={(text) => setPhoneNumber(text.replace(/[^0-9+]/g, ''))}
+              placeholder="Enter mobile number for Call button"
+              placeholderTextColor="#94a3b8"
+              keyboardType="phone-pad"
+              maxLength={15}
+            />
+          </View>
+
 
 
           {/* Plan Selector */}
@@ -530,6 +549,7 @@ export default function PostAdScreen({ navigation, route }: any) {
                     value={districtQuery}
                     onChangeText={setDistrictQuery}
                     placeholder="Search district name"
+                    placeholderTextColor="#94a3b8"
                   />
                   {districtSuggestions.length > 0 && (
                     <View style={styles.suggestionsContainer}>
@@ -577,6 +597,7 @@ export default function PostAdScreen({ navigation, route }: any) {
                     value={stateQuery}
                     onChangeText={setStateQuery}
                     placeholder="Search state name"
+                    placeholderTextColor="#94a3b8"
                   />
                   {stateSuggestions.length > 0 && (
                     <View style={styles.suggestionsContainer}>
@@ -610,6 +631,7 @@ export default function PostAdScreen({ navigation, route }: any) {
                 value={pincodeQuery}
                 onChangeText={setPincodeQuery}
                 placeholder="Search and add another pincode..."
+                placeholderTextColor="#94a3b8"
                 keyboardType="default"
               />
 

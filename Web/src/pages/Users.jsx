@@ -21,9 +21,12 @@ import toast from 'react-hot-toast';
 export const Users = () => {
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
+  const [fallbackPhoneMap, setFallbackPhoneMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState('All');
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 30;
 
   useEffect(() => {
     const q = query(collection(db, 'users'));
@@ -49,6 +52,92 @@ export const Users = () => {
 
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const loadFallbackPhones = async () => {
+      try {
+        const [vendorsSnap, jobsSnap, resumesSnap, appsSnap, leadsSnap, adsSnap, paymentsSnap, supportSnap] = await Promise.all([
+          getDocs(collection(db, 'vendors')).catch(() => null),
+          getDocs(collection(db, 'jobs')).catch(() => null),
+          getDocs(collection(db, 'resumes')).catch(() => null),
+          getDocs(collection(db, 'job_applications')).catch(() => null),
+          getDocs(collection(db, 'leads')).catch(() => null),
+          getDocs(collection(db, 'pincode_ads')).catch(() => null),
+          getDocs(collection(db, 'payments')).catch(() => null),
+          getDocs(collection(db, 'support_messages')).catch(() => null),
+        ]);
+        const phoneMap = {};
+        const addPhone = (uid, rawPhone) => {
+          const p = (rawPhone || '').toString().trim();
+          if (uid && p && !phoneMap[uid]) phoneMap[uid] = p;
+        };
+        if (vendorsSnap) {
+          vendorsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId || data.ownerId, data.phone || data.phoneNumber || data.whatsapp);
+          });
+        }
+        if (jobsSnap) {
+          jobsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.postedBy || data.userId, data.contactNumber || data.whatsappNumber || data.phone);
+          });
+        }
+        if (resumesSnap) {
+          resumesSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId || d.id, data.phone || data.phoneNumber || data.mobile);
+          });
+        }
+        if (appsSnap) {
+          appsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId || data.applicantId, data.applicantPhone || data.phone || data.phoneNumber);
+          });
+        }
+        if (leadsSnap) {
+          leadsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId || data.customerId, data.userPhone || data.phone || data.phoneNumber);
+          });
+        }
+        if (adsSnap) {
+          adsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId, data.phoneNumber || data.phone || data.mobileNumber);
+          });
+        }
+        if (paymentsSnap) {
+          paymentsSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId || data.vendorId, data.userPhone || data.phone || data.phoneNumber || data.contact);
+          });
+        }
+        if (supportSnap) {
+          supportSnap.docs.forEach(d => {
+            const data = d.data();
+            addPhone(data.userId, data.userPhone || data.phone || data.phoneNumber);
+          });
+        }
+        setFallbackPhoneMap(phoneMap);
+      } catch (_) {}
+    };
+    loadFallbackPhones();
+  }, []);
+
+  const getUserPhone = (user) => {
+    const direct = (
+      user.phoneNumber ||
+      user.phone ||
+      user.mobileNumber ||
+      user.mobile ||
+      user.contactPhone ||
+      user.contactNumber ||
+      user.whatsappNumber ||
+      ''
+    ).toString().trim();
+    return direct || fallbackPhoneMap[user.id] || fallbackPhoneMap[user.uid] || fallbackPhoneMap[user.userId] || '';
+  };
 
   const toggleUserStatus = async (userId, currentStatus) => {
     try {
@@ -142,13 +231,23 @@ export const Users = () => {
 
       // Search filter
       const name = user.name || user.displayName || user.fullName || '';
-      const phone = user.phoneNumber || user.phone || user.contactPhone || '';
+      const phone = getUserPhone(user);
       const email = user.email || '';
       const term = searchTerm.toLowerCase();
 
-      return name.toLowerCase().includes(term) || phone.includes(term) || email.toLowerCase().includes(term);
+      return name.toLowerCase().includes(term) || phone.toLowerCase().includes(term) || email.toLowerCase().includes(term);
     });
-  }, [users, activeTab, searchTerm]);
+  }, [users, fallbackPhoneMap, activeTab, searchTerm]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, activeTab]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+  const paginatedUsers = useMemo(() => {
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  }, [filteredUsers, currentPage]);
 
   const formatDate = (timestamp) => {
     if (!timestamp) return 'N/A';
@@ -170,7 +269,7 @@ export const Users = () => {
 
   return (
     <Layout title="User Management">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
 
         {/* Professional Header */}
         <div className="bg-white border border-slate-200/80 rounded-2xl p-6 sm:p-7 shadow-sm">
@@ -280,8 +379,8 @@ export const Users = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 text-slate-500 uppercase tracking-wider text-[11px] font-semibold border-b border-slate-200/70">
-                  <th className="px-6 py-3.5">User Member</th>
-                  <th className="px-6 py-3.5">Contact Info</th>
+                  <th className="px-6 py-3.5 min-w-[200px]">User Member</th>
+                  <th className="px-6 py-3.5 min-w-[230px]">Contact Info</th>
                   <th className="px-6 py-3.5 text-center">Account Role</th>
                   <th className="px-6 py-3.5 text-center">Urgent Jobs Access</th>
                   <th className="px-6 py-3.5 text-center">Verification Badge</th>
@@ -309,10 +408,10 @@ export const Users = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((user) => {
+                  paginatedUsers.map((user) => {
                     const name = user.name || user.displayName || user.fullName || 'Unnamed Member';
                     const initials = name.substring(0, 2).toUpperCase();
-                    const phone = user.phoneNumber || user.phone || user.contactPhone || 'N/A';
+                    const phone = getUserPhone(user) || 'N/A';
                     const email = user.email || 'N/A';
                     const isVendor = user.userType === 'vendor' || user.isVendor || Boolean(user.businessName);
                     const isGenuine = user.isGenuineVerified || user.tookVerification || user.hasVerificationBadge;
@@ -340,16 +439,16 @@ export const Users = () => {
                         </td>
 
                         {/* Contact Info */}
-                        <td className="px-6 py-4">
+                        <td className="px-6 py-4 min-w-[230px]">
                           <div className="flex flex-col gap-1">
-                            <div className="flex items-center text-slate-700 font-medium gap-1.5">
-                              <Phone className="w-3.5 h-3.5 text-slate-400" />
+                            <div className="flex items-center text-slate-700 font-medium gap-1.5 whitespace-nowrap">
+                              <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{phone}</span>
                             </div>
                             {email !== 'N/A' && (
                               <div className="flex items-center text-slate-400 gap-1.5 text-[11px]">
-                                <Mail className="w-3.5 h-3.5 text-slate-300" />
-                                <span className="truncate max-w-[180px]" title={email}>{email}</span>
+                                <Mail className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                                <span className="truncate max-w-[260px]" title={email}>{email}</span>
                               </div>
                             )}
                           </div>
@@ -451,6 +550,39 @@ export const Users = () => {
               </tbody>
             </table>
           </div>
+
+          {/* Pagination (30 members per page) */}
+          {!loading && filteredUsers.length > 0 && (
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs font-medium text-slate-500">
+                Showing <span className="font-bold text-slate-800">{(currentPage - 1) * ITEMS_PER_PAGE + 1}</span> to{' '}
+                <span className="font-bold text-slate-800">{Math.min(currentPage * ITEMS_PER_PAGE, filteredUsers.length)}</span> of{' '}
+                <span className="font-bold text-slate-800">{filteredUsers.length}</span> members
+              </p>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Previous
+                </button>
+                <span className="px-3 py-1.5 text-xs font-semibold text-slate-700">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
       </div>

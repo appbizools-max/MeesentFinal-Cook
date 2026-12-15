@@ -689,19 +689,19 @@ export default function JobsProfileScreen({ navigation }: any) {
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}>
 
-          {/* Professional Profile Card */}
-          <View style={[styles.profileCard, { padding: 0, overflow: 'hidden', backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 1, borderColor: '#e2e8f0', marginTop: 10 }]}>
+          {/* Professional Profile Card (Compact) */}
+          <View style={[styles.profileCard, { padding: 0, overflow: 'hidden', backgroundColor: '#ffffff', borderRadius: 18, borderWidth: 1, borderColor: '#e2e8f0', marginTop: 6 }]}>
             {/* Header Accent Bar */}
-            <View style={{ height: 6, backgroundColor: '#0035a0' }} />
+            <View style={{ height: 4, backgroundColor: '#0035a0' }} />
 
-            <View style={{ padding: 20 }}>
+            <View style={{ padding: 14 }}>
               {/* Top Row: Name and Edit Button */}
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <View style={{ flex: 1, marginRight: 10 }}>
-                  <Text style={{ fontSize: 22, fontWeight: '800', color: '#0f172a' }}>{profile.name}</Text>
+                  <Text style={{ fontSize: 18, fontWeight: '800', color: '#0f172a' }}>{profile.name}</Text>
 
                   {/* Status Indicator */}
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                     {profile.isGenuineVerified ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 }}>
                         <Ionicons name="shield-checkmark" size={11} color="#059669" />
@@ -738,27 +738,27 @@ export default function JobsProfileScreen({ navigation }: any) {
               </View>
 
               {/* Info Grid Rows */}
-              <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 14, gap: 12 }}>
+              <View style={{ borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 10, gap: 8 }}>
                 {/* Phone */}
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
-                    <Ionicons name="call-outline" size={14} color="#0035a0" />
+                  <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
+                    <Ionicons name="call-outline" size={13} color="#0035a0" />
                   </View>
                   <View>
-                    <Text style={{ fontSize: 9, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Phone Number</Text>
-                    <Text style={{ fontSize: 13, color: '#334155', fontWeight: '700', marginTop: 1 }}>{profile.phone}</Text>
+                    <Text style={{ fontSize: 8.5, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Phone Number</Text>
+                    <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700', marginTop: 1 }}>{profile.phone}</Text>
                   </View>
                 </View>
 
                 {/* Email */}
                 {profile.email ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
-                      <Ionicons name="mail-outline" size={14} color="#0035a0" />
+                    <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
+                      <Ionicons name="mail-outline" size={13} color="#0035a0" />
                     </View>
                     <View>
-                      <Text style={{ fontSize: 9, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Email Address</Text>
-                      <Text style={{ fontSize: 13, color: '#334155', fontWeight: '700', marginTop: 1 }}>{profile.email}</Text>
+                      <Text style={{ fontSize: 8.5, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Email Address</Text>
+                      <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700', marginTop: 1 }}>{profile.email}</Text>
                     </View>
                   </View>
                 ) : null}
@@ -766,12 +766,12 @@ export default function JobsProfileScreen({ navigation }: any) {
                 {/* Address Info */}
                 {(profile.fullAddress || profile.city) ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 12 }}>
-                      <Ionicons name="location-outline" size={14} color="#0035a0" />
+                    <View style={{ width: 24, height: 24, borderRadius: 6, backgroundColor: '#f0f5fc', justifyContent: 'center', alignItems: 'center', marginRight: 10 }}>
+                      <Ionicons name="location-outline" size={13} color="#0035a0" />
                     </View>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 9, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Address</Text>
-                      <Text style={{ fontSize: 13, color: '#334155', fontWeight: '700', marginTop: 1 }} numberOfLines={2}>
+                      <Text style={{ fontSize: 8.5, color: '#64748b', fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.5 }}>Address</Text>
+                      <Text style={{ fontSize: 12, color: '#334155', fontWeight: '700', marginTop: 1 }} numberOfLines={2}>
                         {[profile.fullAddress, profile.city, profile.state].filter(Boolean).join(', ')}
                       </Text>
                     </View>
@@ -858,6 +858,40 @@ export default function JobsProfileScreen({ navigation }: any) {
               }}
             />
           </View>
+
+          {/* Green Post Your Job Banner */}
+          <TouchableOpacity
+            style={styles.addPostBanner}
+            onPress={() => {
+              const parent = navigation.getParent();
+              if (parent) {
+                parent.navigate('PostJob' as any);
+              } else {
+                navigation.navigate('PostJob');
+              }
+            }}
+            activeOpacity={0.85}
+          >
+            <LinearGradient
+              colors={['#16a34a', '#15803d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.bannerGradient}
+            >
+              <View style={styles.bannerContent}>
+                <View style={styles.bannerLeft}>
+                  <Ionicons name="briefcase" size={28} color="#fff" />
+                  <View style={styles.bannerTextContainer}>
+                    <Text style={styles.bannerTitle}>Post your job</Text>
+                    <Text style={styles.bannerSubtitle}>Hire local talent & post interviews</Text>
+                  </View>
+                </View>
+                <View style={styles.bannerRight}>
+                  <Ionicons name="chevron-forward" size={24} color="#fff" />
+                </View>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
 
           {/* Menu Items List */}
           <View style={styles.menuContainer}>

@@ -328,11 +328,36 @@ const JobDetailScreen = () => {
     try {
       const playStoreUrl = `https://play.google.com/store/apps/details?id=com.messent.app&hl=en_IN`;
       const titleText = job.title || 'Job Opening';
-      const companyText = job.company ? `\n🏢 Company: ${job.company}` : '';
-      const salaryText = job.salary ? `\n💰 Salary: ₹${job.salary}` : '';
-      const locationText = job.location ? `\n📍 Location: ${job.location}` : '';
 
-      const shareContent = `💼 Job Title: ${titleText}${companyText}${salaryText}${locationText}\n\n📲 View on Messent App:\n${playStoreUrl}`;
+      // Check if job is a government job (Central Govt, State Govt, etc.)
+      const cat = (job.category || '').toLowerCase();
+      const type = (job.jobType || job.type || job.subCategory || '').toLowerCase();
+      const isGovt = cat.includes('govt') || cat.includes('central') || cat.includes('state') || cat.includes('government') ||
+                     cat.includes('కేంద్ర') || cat.includes('రాష్ట్ర') || cat.includes('ప్రభుత్వ') ||
+                     cat.includes('केंद्र') || cat.includes('राज्य') || cat.includes('सरकार') ||
+                     type.includes('paperkey') || type.includes('paper key') || type.includes('hall ticket') || type.includes('result');
+
+      // Only include company if it is NOT a government job
+      const companyText = (!isGovt && job.company) ? `\n🏢 Company: ${job.company}` : '';
+      
+      let salaryVal = '';
+      if (job.minSalary && job.maxSalary) {
+        salaryVal = `₹${Number(job.minSalary).toLocaleString()} - ₹${Number(job.maxSalary).toLocaleString()}${job.salaryType ? ` / ${job.salaryType.replace('Per ', '')}` : ' / Month'}`;
+      } else if (job.minSalary) {
+        salaryVal = `₹${Number(job.minSalary).toLocaleString()}+${job.salaryType ? ` / ${job.salaryType.replace('Per ', '')}` : ' / Month'}`;
+      } else if (job.salary) {
+        const trimmed = job.salary.toString().trim();
+        salaryVal = trimmed.startsWith('₹') ? trimmed : `₹${trimmed}`;
+      }
+      const salaryText = salaryVal ? `\n💰 Salary: ${salaryVal}` : '';
+      const constStr = (job.constituency || '').toString().trim();
+      const locStr = (job.location || '').toString().trim();
+      const combinedLoc = constStr && locStr && !locStr.toLowerCase().includes(constStr.toLowerCase())
+        ? `${constStr}, ${locStr}`
+        : (locStr || constStr);
+      const locationText = combinedLoc ? `\n📍 Location: ${combinedLoc}` : '';
+
+      const shareContent = `💼 Job Title: ${titleText}${companyText}${salaryText}${locationText}\n\n📲 View on Meesent App:\n${playStoreUrl}`;
 
       await Share.share({
         message: shareContent,
@@ -924,6 +949,12 @@ const JobDetailScreen = () => {
               <Text style={styles.inlineHighlightText}>
                 {job.vacancies} {job.vacancies === 1 ? 'Vacancy' : 'Vacancies'}
               </Text>
+            </View>
+          ) : null}
+          {job.gender ? (
+            <View style={styles.inlineHighlightItem}>
+              <Ionicons name="male-female-outline" size={14} color="#64748B" />
+              <Text style={styles.inlineHighlightText}>Gender: {job.gender}</Text>
             </View>
           ) : null}
           <View style={styles.inlineHighlightItem}>

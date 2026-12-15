@@ -17,7 +17,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
-import { ALL_PRODUCTS } from '../../data/products';
+import { ALL_PRODUCTS, subscribeProducts } from '../../data/products';
 import { LinearGradient } from 'expo-linear-gradient';
 import { collection, query, where, getDocs, doc, onSnapshot } from 'firebase/firestore';
 import { db, auth } from '../../services/firebase';
@@ -31,7 +31,7 @@ export default function ProductsScreen({ route, navigation }: any) {
   const insets = useSafeAreaInsets();
   const [activeTabId, setActiveTabId] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedSubCat, setExpandedSubCat] = useState<string | null>(null);
+  const [selectedSubGroup, setSelectedSubGroup] = useState<{ categoryName: string; subCategory: string; items: string[] } | null>(null);
   const scrollRef = useRef<ScrollView>(null);
 
   // Vendor listing state
@@ -42,6 +42,11 @@ export default function ProductsScreen({ route, navigation }: any) {
   // Mart banners state
   const [martBanners, setMartBanners] = useState<any[]>([]);
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+  const [productsList, setProductsList] = useState<any[]>(() => [...ALL_PRODUCTS]);
+
+  useEffect(() => {
+    return subscribeProducts(setProductsList);
+  }, []);
 
   // Hierarchy search recommendations (Layer 3 Items, Layer 2 Folders, Layer 1 Categories)
   const recommendations = React.useMemo(() => {
@@ -231,52 +236,35 @@ export default function ProductsScreen({ route, navigation }: any) {
     }
   };
 
-  const renderSubCategory = (sub: string, categoryName: string, product: any) => {
+  const renderSubCategory = (sub: string, categoryName: string, product?: any) => {
     try {
       const subKey = getSubKey(sub);
       const translatedSub = t(`subcategories.${subKey}`);
       const displaySub = translatedSub === `subcategories.${subKey}` ? sub : translatedSub;
       const microItems: string[] = product?.subItems && Array.isArray(product.subItems[sub]) ? product.subItems[sub] : [];
-      const hasMicro = microItems.length > 0;
-      const isExpanded = expandedSubCat === sub;
 
       return (
         <TouchableOpacity
-          key={sub}
-          style={[styles.pill, hasMicro && styles.folderPill, isExpanded && styles.pillActiveFolder]}
+          key={`${categoryName}-${sub}`}
+          style={styles.pill}
           onPress={() => {
-            if (hasMicro) {
-              setExpandedSubCat(isExpanded ? null : sub);
+            if (microItems.length > 0) {
+              setSelectedSubGroup({ categoryName, subCategory: sub, items: microItems });
+              scrollRef.current?.scrollTo({ y: 0, animated: true });
             } else {
               navigation.navigate('BusinessList', { category: categoryName, subCategory: sub });
             }
           }}
           activeOpacity={0.8}
         >
-          {hasMicro && (
-            <Ionicons
-              name={isExpanded ? "folder-open" : "folder"}
-              size={14}
-              color={isExpanded ? PRIMARY_COLOR : "#f59e0b"}
-              style={{ marginRight: 5 }}
-            />
-          )}
-          <Text style={[styles.pillText, isExpanded && styles.pillTextActiveFolder]} numberOfLines={2}>
+          <Text style={styles.pillText} numberOfLines={2}>
             {displaySub}
           </Text>
-          {hasMicro && (
-            <Ionicons
-              name={isExpanded ? "chevron-up" : "chevron-down"}
-              size={13}
-              color={isExpanded ? PRIMARY_COLOR : "#94a3b8"}
-              style={{ marginLeft: 4 }}
-            />
-          )}
         </TouchableOpacity>
       );
     } catch (error) {
       return (
-        <TouchableOpacity key={sub} style={styles.pill}
+        <TouchableOpacity key={`${categoryName}-${sub}`} style={styles.pill}
           onPress={() => navigation.navigate('BusinessList', { category: categoryName, subCategory: sub })}>
           <Text style={styles.pillText} numberOfLines={2}>{sub}</Text>
         </TouchableOpacity>
@@ -398,7 +386,7 @@ export default function ProductsScreen({ route, navigation }: any) {
     );
   };
 
-  const showVendors = searchQuery.trim().length > 0;
+  const showVendors = false;
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
@@ -412,7 +400,7 @@ export default function ProductsScreen({ route, navigation }: any) {
           <View style={[styles.searchBar, { flex: 1, marginHorizontal: 0, marginTop: 0, marginBottom: 0 }]}>
             <Ionicons name="search" size={20} color="#94a3b8" />
             <TextInput
-              placeholder="Search manufacturers, products..."
+              placeholder="Search categories, subcategories..."
               placeholderTextColor="#94a3b8"
               style={styles.searchInput}
               value={searchQuery}
@@ -427,35 +415,49 @@ export default function ProductsScreen({ route, navigation }: any) {
           </View>
         </View>
 
-        {/* Horizontal Tabs */}
-        {!showVendors && (
-          <View style={styles.tabsWrapper}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabsScroll}>
-              {['all', ...ALL_PRODUCTS.map(p => p.id)].map((id) => {
-                const product = ALL_PRODUCTS.find(p => p.id === id);
-                const translatedTab = id === 'all'
-                  ? t('products.all_tab')
-                  : (product
-                    ? (() => { const trans = t(`product_categories.${product.id}`); return trans.startsWith('product_categories.') ? product.name : trans; })()
-                    : id);
-                const isActive = activeTabId === id;
-                return (
-                  <TouchableOpacity key={id} onPress={() => setActiveTabId(id)} style={styles.tabItem}>
-                    <View style={[styles.tabContent, isActive && styles.tabContentActive]}>
-                      {id === 'all' ? (
-                        <Ionicons name="grid" size={18} color={isActive ? PRIMARY_COLOR : "#64748b"} style={{ marginRight: 6 }} />
-                      ) : (
-                        <Ionicons name="cube-outline" size={16} color={isActive ? PRIMARY_COLOR : "#64748b"} style={{ marginRight: 6 }} />
-                      )}
-                      <Text style={[styles.tabText, isActive && styles.tabTextActive]}>{translatedTab}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
       </SafeAreaView>
+
+      <View style={styles.splitContainer}>
+        {/* Left Vertical Category Sidebar */}
+        <View style={styles.leftSidebar}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingVertical: 8, paddingBottom: 80 + insets.bottom }}
+          >
+            {['all', ...productsList.map(p => p.id)].map((id) => {
+              const product = productsList.find(p => p.id === id);
+              const translatedTab = id === 'all'
+                ? t('products.all_tab')
+                : (product
+                  ? (() => { const trans = t(`product_categories.${product.id}`); return trans.startsWith('product_categories.') ? product.name : trans; })()
+                  : id);
+              const isActive = activeTabId === id;
+              return (
+                <TouchableOpacity
+                  key={id}
+                  onPress={() => { setActiveTabId(id); setSelectedSubGroup(null); }}
+                  style={[styles.sidebarItem, isActive && styles.sidebarItemActive]}
+                  activeOpacity={0.8}
+                >
+                  {isActive && <View style={styles.sidebarActiveBar} />}
+                  <View style={[styles.sidebarIconCircle, isActive && styles.sidebarIconCircleActive]}>
+                    {id === 'all' ? (
+                      <Ionicons name="grid" size={20} color={isActive ? PRIMARY_COLOR : '#64748b'} />
+                    ) : (
+                      <Ionicons name="cube-outline" size={20} color={isActive ? PRIMARY_COLOR : '#64748b'} />
+                    )}
+                  </View>
+                  <Text style={[styles.sidebarLabel, isActive && styles.sidebarLabelActive]} numberOfLines={2}>
+                    {translatedTab}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {/* Right Content Area */}
+        <View style={styles.rightContent}>
 
       {showVendors ? (
         /* --- Vendor Search Results & Smart Recommendations --- */
@@ -547,13 +549,15 @@ export default function ProductsScreen({ route, navigation }: any) {
                 pagingEnabled
                 showsHorizontalScrollIndicator={false}
                 onMomentumScrollEnd={(e) => {
-                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 40));
+                  const index = Math.round(e.nativeEvent.contentOffset.x / (width - 108));
                   setActiveBannerIndex(index);
                 }}
                 style={{ height: 180 }}
               >
-                {martBanners.map((banner: any, index: number) => (
-                  <View key={banner.id || index} style={{ width: width - 40, height: 180, position: 'relative' }}>
+                {martBanners.map((banner: any, index: number) => {
+                  const bannerPhone = (banner.phoneNumber || banner.mobileNumber || banner.phone || '').toString().trim();
+                  return (
+                  <View key={banner.id || index} style={{ width: width - 108, height: 180, position: 'relative' }}>
                     <Image
                       source={{ uri: banner.imageUrl || banner.image || '' }}
                       style={{ width: '100%', height: '100%', borderRadius: 24 }}
@@ -566,11 +570,22 @@ export default function ProductsScreen({ route, navigation }: any) {
                         </Text>
                       </View>
                     ) : null}
+                    {bannerPhone ? (
+                      <TouchableOpacity
+                        style={{ position: 'absolute', bottom: 10, right: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: '#16a34a', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16, gap: 4, elevation: 4 }}
+                        activeOpacity={0.85}
+                        onPress={() => Linking.openURL(`tel:${bannerPhone}`)}
+                      >
+                        <Ionicons name="call" size={12} color="#ffffff" />
+                        <Text style={{ color: '#ffffff', fontSize: 11, fontWeight: '800' }}>Call</Text>
+                      </TouchableOpacity>
+                    ) : null}
                   </View>
-                ))}
+                  );
+                })}
               </ScrollView>
               {martBanners.length > 1 && (
-                <View style={{ position: 'absolute', bottom: 12, right: 16, flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+                <View style={{ position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' }}>
                   {martBanners.map((_, i) => (
                     <View
                       key={i}
@@ -602,66 +617,109 @@ export default function ProductsScreen({ route, navigation }: any) {
             </LinearGradient>
           )}
 
-          {ALL_PRODUCTS
-            .filter(p => activeTabId === 'all' || p.id === activeTabId)
-            .map((product) => (
+          {selectedSubGroup ? (
+            (() => {
+              const q = searchQuery.trim().toLowerCase();
+              const visibleItems = q
+                ? selectedSubGroup.items.filter(item => item.toLowerCase().includes(q))
+                : selectedSubGroup.items;
+
+              return (
+                <View style={styles.section}>
+                  <View style={styles.gridContainer}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 15 }}>
+                      <TouchableOpacity
+                        onPress={() => setSelectedSubGroup(null)}
+                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name="arrow-back" size={20} color="#1e293b" />
+                        <Text style={[styles.sectionHeader, { marginBottom: 0, flexShrink: 1 }]} numberOfLines={1}>
+                          {selectedSubGroup.subCategory}
+                        </Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => navigation.navigate('BusinessList', { category: selectedSubGroup.categoryName, subCategory: selectedSubGroup.subCategory })}
+                        style={{ backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: '#bfdbfe' }}
+                      >
+                        <Text style={{ fontSize: 12, fontWeight: '700', color: PRIMARY_COLOR }}>View All</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {visibleItems.length === 0 ? (
+                      <View style={[styles.emptyContainer, { paddingVertical: 40 }]}>
+                        <Ionicons name="cube-outline" size={44} color="#cbd5e1" />
+                        <Text style={styles.emptyText}>No subcategories found for "{searchQuery}"</Text>
+                      </View>
+                    ) : (
+                      <View style={styles.pillGrid}>
+                        {visibleItems.map((item: string) => renderSubCategory(item, selectedSubGroup.categoryName))}
+                      </View>
+                    )}
+                  </View>
+                </View>
+              );
+            })()
+          ) : (() => {
+            const q = searchQuery.trim().toLowerCase();
+            const filteredProducts = productsList
+              .filter(p => activeTabId === 'all' || p.id === activeTabId)
+              .map(product => {
+                const subs: string[] = Array.isArray(product.subCategories) ? product.subCategories : [];
+                if (!q) return { ...product, displayItems: subs.map(s => ({ label: s, isMicro: false })) };
+
+                const catMatch = (product.name || '').toLowerCase().includes(q);
+                if (catMatch) {
+                  return { ...product, displayItems: subs.map(s => ({ label: s, isMicro: false })) };
+                }
+
+                const matched: { label: string; isMicro: boolean }[] = [];
+                subs.forEach(sub => {
+                  if (sub.toLowerCase().includes(q)) {
+                    matched.push({ label: sub, isMicro: false });
+                  }
+                  const microItems: string[] = product.subItems && Array.isArray(product.subItems[sub]) ? product.subItems[sub] : [];
+                  microItems.forEach(item => {
+                    if (item.toLowerCase().includes(q)) {
+                      matched.push({ label: item, isMicro: true });
+                    }
+                  });
+                });
+
+                if (matched.length === 0) return null;
+                return { ...product, displayItems: matched };
+              })
+              .filter(Boolean);
+
+            if (filteredProducts.length === 0) {
+              return (
+                <View style={[styles.emptyContainer, { paddingVertical: 40 }]}>
+                  <Ionicons name="cube-outline" size={44} color="#cbd5e1" />
+                  <Text style={styles.emptyText}>No subcategories found for "{searchQuery}"</Text>
+                </View>
+              );
+            }
+
+            return filteredProducts.map((product: any) => (
               <View key={product.id} style={styles.section}>
                 <View style={styles.gridContainer}>
                   <Text style={styles.sectionHeader}>
                     {(() => { const trans = t(`product_categories.${product.id}`); return trans.startsWith('product_categories.') ? product.name : trans; })()}
                   </Text>
                   <View style={styles.pillGrid}>
-                    {product.subCategories.map((sub: string) => renderSubCategory(sub, product.name, product))}
+                    {(product.displayItems || []).map((entry: { label: string; isMicro: boolean }) =>
+                      renderSubCategory(entry.label, product.name, entry.isMicro ? undefined : product)
+                    )}
                   </View>
-
-                  {/* Layer 3 Micro-categories Expansion Drawer */}
-                  {expandedSubCat && product.subCategories?.includes(expandedSubCat) && (product as any).subItems?.[expandedSubCat] && (
-                    <View style={styles.layer3Container}>
-                      <View style={styles.layer3Header}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 }}>
-                          <Ionicons name="folder-open" size={16} color={PRIMARY_COLOR} />
-                          <Text style={styles.layer3Title} numberOfLines={1}>{expandedSubCat}</Text>
-                          <View style={styles.layer3CountBadge}>
-                            <Text style={styles.layer3CountText}>{((product as any).subItems[expandedSubCat] || []).length} items</Text>
-                          </View>
-                        </View>
-                        <TouchableOpacity onPress={() => setExpandedSubCat(null)} style={{ padding: 4 }}>
-                          <Ionicons name="close-circle" size={18} color="#94a3b8" />
-                        </TouchableOpacity>
-                      </View>
-
-                      <Text style={styles.layer3HintText}>Select specialized micro-category:</Text>
-
-                      <View style={styles.layer3PillGrid}>
-                        {((product as any).subItems[expandedSubCat] || []).map((microItem: string) => (
-                          <TouchableOpacity
-                            key={microItem}
-                            style={styles.microPill}
-                            onPress={() => navigation.navigate('BusinessList', { category: product.name, subCategory: microItem })}
-                            activeOpacity={0.8}
-                          >
-                            <Ionicons name="pricetag" size={11} color={PRIMARY_COLOR} style={{ marginRight: 5 }} />
-                            <Text style={styles.microPillText} numberOfLines={1}>{microItem}</Text>
-                          </TouchableOpacity>
-                        ))}
-
-                        <TouchableOpacity
-                          style={styles.viewAllSubPill}
-                          onPress={() => navigation.navigate('BusinessList', { category: product.name, subCategory: expandedSubCat })}
-                          activeOpacity={0.8}
-                        >
-                          <Ionicons name="grid-outline" size={12} color="#ffffff" style={{ marginRight: 5 }} />
-                          <Text style={styles.viewAllSubText}>View All in {expandedSubCat}</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-                  )}
                 </View>
               </View>
-            ))}
+            ));
+          })()}
           <View style={{ height: 100 }} />
         </ScrollView>
       )}
+        </View>
+      </View>
     </SafeAreaView>
   );
 }
@@ -718,16 +776,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'white',
-    width: (width - 65) / 2,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    marginBottom: 12,
+    width: '48%',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    marginBottom: 10,
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
   gridContainer: { padding: 5 },
-  pillText: { fontSize: 13, fontWeight: '700', color: '#334155', textAlign: 'center' },
+  pillText: { fontSize: 13, fontWeight: '700', color: '#334155', textAlign: 'center', flexShrink: 1 },
   folderPill: {
     borderColor: '#fed7aa',
     backgroundColor: '#fffdf5',
@@ -790,11 +848,13 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#bfdbfe',
+    maxWidth: '100%',
   },
   microPillText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#1e40af',
+    flexShrink: 1,
   },
   viewAllSubPill: {
     flexDirection: 'row',
@@ -810,6 +870,66 @@ const styles = StyleSheet.create({
     color: '#ffffff',
   },
   // Hierarchy Recommendations styles
+  splitContainer: {
+    flex: 1,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+  },
+  leftSidebar: {
+    width: 84,
+    backgroundColor: '#f8fafc',
+    borderRightWidth: 1,
+    borderRightColor: '#e2e8f0',
+  },
+  sidebarItem: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    position: 'relative',
+  },
+  sidebarItemActive: {
+    backgroundColor: '#ffffff',
+  },
+  sidebarActiveBar: {
+    position: 'absolute',
+    right: 0,
+    top: 8,
+    bottom: 8,
+    width: 3.5,
+    backgroundColor: PRIMARY_COLOR,
+    borderTopLeftRadius: 4,
+    borderBottomLeftRadius: 4,
+  },
+  sidebarIconCircle: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 5,
+  },
+  sidebarIconCircleActive: {
+    backgroundColor: '#eff6ff',
+    borderColor: PRIMARY_COLOR,
+  },
+  sidebarLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 13,
+  },
+  sidebarLabelActive: {
+    fontWeight: '800',
+    color: PRIMARY_COLOR,
+  },
+  rightContent: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
   recContainer: {
     backgroundColor: '#ffffff',
     marginHorizontal: 15,

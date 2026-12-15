@@ -8,7 +8,7 @@
     "jobs_explore": "Explore Jobs",
     "services_badge": "Mart",
     "services_title": "Meesent Services",
-    "services_subtitle": "Appliances, Tech & Professional Mart",
+    "services_subtitle": "Book Services, Buy Products",
     "services_view": "View Mart",
     "footer_booking": "FAST & SECURE BOOKING",
     "footer_brand": "MEESENT TECHNOLOGY"
@@ -115,7 +115,7 @@
     "categories": "Categories",
     "view_jobs": "View Jobs",
     "post_job_free": "Post your Job for Free",
-    "post_job_sub": "Get candidates instantly. Top visibility at just ₹99/month.",
+    "post_job_sub": "Get candidates instantly.",
     "post_job_btn": "Post a Job Now",
     "job_types": {
       "full_time": "Full Time",

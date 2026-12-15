@@ -56,24 +56,12 @@ export const Dashboard = () => {
 
   const [activities, setActivities] = useState([]);
 
-  const fetchDashboardStats = async () => {
-    try {
-      const res = await fetch('http://localhost:5000/api/dashboard-stats');
-      const data = await res.json();
-      if (data.success && data.stats) {
-        setStats(data.stats);
-      }
-    } catch (_) {}
-  };
-
   useEffect(() => {
-    fetchDashboardStats();
-
-    const unsubJobs = onSnapshot(collection(db, 'jobs'), s => setStats(prev => ({ ...prev, jobs: s.size })), () => fetchDashboardStats());
-    const unsubServices = onSnapshot(collection(db, 'services'), s => setStats(prev => ({ ...prev, services: s.size })), () => fetchDashboardStats());
-    const unsubVendors = onSnapshot(collection(db, 'vendors'), s => setStats(prev => ({ ...prev, vendors: s.size })), () => fetchDashboardStats());
-    const unsubUsers = onSnapshot(collection(db, 'users'), s => setStats(prev => ({ ...prev, users: s.size })), () => fetchDashboardStats());
-    const unsubApps = onSnapshot(collection(db, 'applications'), s => setStats(prev => ({ ...prev, applications: s.size })), () => fetchDashboardStats());
+    const unsubJobs = onSnapshot(collection(db, 'jobs'), s => setStats(prev => ({ ...prev, jobs: s.size })), () => { });
+    const unsubServices = onSnapshot(collection(db, 'services'), s => setStats(prev => ({ ...prev, services: s.size })), () => { });
+    const unsubVendors = onSnapshot(collection(db, 'vendors'), s => setStats(prev => ({ ...prev, vendors: s.size })), () => { });
+    const unsubUsers = onSnapshot(collection(db, 'users'), s => setStats(prev => ({ ...prev, users: s.size })), () => { });
+    const unsubApps = onSnapshot(collection(db, 'applications'), s => setStats(prev => ({ ...prev, applications: s.size })), () => { });
 
     return () => {
       unsubJobs();
@@ -130,7 +118,7 @@ export const Dashboard = () => {
         borderColor: 'border-pink-100'
       }));
       updateCombined();
-    }, () => {});
+    }, () => { });
 
     const unsubVendorsList = onSnapshot(query(collection(db, 'vendors'), limit(3)), (snap) => {
       rawActivities.vendors = snap.docs.map(doc => ({
@@ -145,7 +133,7 @@ export const Dashboard = () => {
         borderColor: 'border-emerald-100'
       }));
       updateCombined();
-    }, () => {});
+    }, () => { });
 
     const unsubUsersList = onSnapshot(query(collection(db, 'users'), limit(3)), (snap) => {
       rawActivities.users = snap.docs.map(doc => ({
@@ -160,7 +148,7 @@ export const Dashboard = () => {
         borderColor: 'border-purple-100'
       }));
       updateCombined();
-    }, () => {});
+    }, () => { });
 
     const unsubAppsList = onSnapshot(query(collection(db, 'applications'), limit(3)), (snap) => {
       rawActivities.apps = snap.docs.map(doc => ({
@@ -175,7 +163,7 @@ export const Dashboard = () => {
         borderColor: 'border-orange-100'
       }));
       updateCombined();
-    }, () => {});
+    }, () => { });
 
     return () => {
       unsubJobsList();

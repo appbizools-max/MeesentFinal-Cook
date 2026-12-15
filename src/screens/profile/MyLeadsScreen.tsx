@@ -266,7 +266,7 @@ export default function MyLeadsScreen({ navigation }: any) {
     }
   }, [activeBusiness?.id, activeBusiness?.planExpiry]);
 
-  // Compute guarantee fulfillment status for paid plans (5 visits OR 1 call OR 1 whatsapp)
+  // Compute guarantee fulfillment status for paid plans (1 call OR 1 whatsapp; visits are counted only)
   const currentPlanId = (activeBusiness?.planId || activeBusiness?.plan || '').toLowerCase();
   const hasGuaranteedLeads = currentPlanId === 'big' || currentPlanId === 'small' || currentPlanId === 'growth' || !!activeBusiness?.isBoosted;
   const isPaidPlan = activePlanName !== 'FREE PLAN';
@@ -472,8 +472,8 @@ export default function MyLeadsScreen({ navigation }: any) {
               <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}>
                 <View style={{ flex: 1, backgroundColor: '#ffffff', borderRadius: 8, padding: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
                   <Text style={{ fontSize: 10, color: '#64748b', fontWeight: '700' }}>VISITS</Text>
-                  <Text style={{ fontSize: 14, fontWeight: '800', color: guaranteeProgress.visits >= 5 ? '#16a34a' : '#1e293b', marginTop: 2 }}>
-                    {guaranteeProgress.visits} / 5
+                  <Text style={{ fontSize: 14, fontWeight: '800', color: '#1e293b', marginTop: 2 }}>
+                    {guaranteeProgress.visits}
                   </Text>
                 </View>
                 <View style={{ flex: 1, backgroundColor: '#ffffff', borderRadius: 8, padding: 8, alignItems: 'center', borderWidth: 1, borderColor: '#e2e8f0' }}>
@@ -496,10 +496,10 @@ export default function MyLeadsScreen({ navigation }: any) {
                 lineHeight: 16
               }}>
                 {(activeBusiness?.isExtended || activeBusiness?.status === 'extended')
-                  ? `🎁 Your business received fewer than 5 visits, 0 calls, and 0 WhatsApp last month, so your plan was automatically extended for 1 month FREE without paying!`
+                  ? `🎁 Your business received 0 calls and 0 WhatsApp last month, so your plan was automatically extended for 1 month FREE without paying!`
                   : guaranteeProgress.isFulfilled
-                    ? `✅ Guaranteed business delivered (5+ visits, 1+ call, or 1+ WhatsApp received). Plan will renew normally on expiry.`
-                    : `🛡️ Guaranteed business protection: If you don't receive at least 5 visits, 1 call, or 1 WhatsApp by expiry, your paid plan automatically extends for 1 month FREE!`}
+                    ? `✅ Guaranteed business delivered (1+ call or 1+ WhatsApp received). Plan will renew normally on expiry.`
+                    : `🛡️ Guaranteed business protection: If you don't receive at least 1 call or 1 WhatsApp by expiry, your paid plan automatically extends for 1 month FREE!`}
               </Text>
             </View>
           )}

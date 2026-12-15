@@ -9,6 +9,7 @@ import SelectionScreen from '@screens/SelectionScreen';
 import JobsHomeScreen from '@screens/jobs/JobsHomeScreen';
 import JobsListScreen from '@screens/jobs/JobsListScreen';
 import AppliedJobsScreen from '@screens/jobs/AppliedJobsScreen';
+import InterviewsScreen from '@screens/jobs/InterviewsScreen';
 import ServicesHomeScreen from '@screens/services/ServicesHomeScreen';
 import ServicesScreen from '@screens/services/ServicesScreen';
 import JobsProfileScreen from '@screens/profile/JobsProfileScreen';
@@ -122,11 +123,11 @@ function JobsTabNavigator() {
         }}
       />
       <Tab.Screen
-        name="Applications"
-        component={AppliedJobsScreen}
+        name="Interviews"
+        component={InterviewsScreen}
         options={{
-          tabBarLabel: t('navigation.applications'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="document-text-outline" size={24} color={color} />
+          tabBarLabel: 'Interviews',
+          tabBarIcon: ({ color }) => <Ionicons name="images-outline" size={24} color={color} />
         }}
       />
       <Tab.Screen

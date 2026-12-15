@@ -177,8 +177,8 @@ export const VendorLeadsTransfer = () => {
       }
     });
 
-    // Minimum Guarantee: visits >= 5 OR calls >= 1 OR whatsapp >= 1
-    const isFulfilled = visits >= 5 || calls >= 1 || whatsapp >= 1;
+    // Minimum Guarantee: calls >= 1 OR whatsapp >= 1 (visits are counted only and do not fulfill guarantee)
+    const isFulfilled = calls >= 1 || whatsapp >= 1;
     const extensionTimes = vendor.extensionCount || (vendor.isExtended ? 1 : 0);
     const isExtended = !!(vendor.isExtended || extensionTimes > 0 || vendor.status === 'extended');
 
@@ -526,7 +526,7 @@ export const VendorLeadsTransfer = () => {
                     <th className="px-5 py-3.5">Active Plan</th>
                     <th className="px-5 py-3.5">Start Date</th>
                     <th className="px-5 py-3.5">End / Expiry Date</th>
-                    <th className="px-5 py-3.5 text-center">Visits (5)</th>
+                    <th className="px-5 py-3.5 text-center">Visits</th>
                     <th className="px-5 py-3.5 text-center">Calls (1)</th>
                     <th className="px-5 py-3.5 text-center">WhatsApp (1)</th>
                     <th className="px-5 py-3.5">Guarantee Status</th>
@@ -626,18 +626,12 @@ export const VendorLeadsTransfer = () => {
                             )}
                           </td>
 
-                          {/* 5. Profile Visits (Target: 5) */}
+                          {/* 5. Profile Visits (Count only, not linked to guarantee) */}
                           <td className="px-5 py-3.5 text-center">
                             <div className="inline-flex flex-col items-center">
-                              <span className={`text-sm font-black ${c.visits >= 5 ? 'text-green-600' : 'text-gray-800'}`}>
-                                {c.visits} <span className="text-xs font-normal text-gray-500">/ 5</span>
+                              <span className="text-sm font-black text-gray-800">
+                                {c.visits}
                               </span>
-                              <div className="w-14 bg-gray-200 h-1.5 rounded-full mt-1 overflow-hidden">
-                                <div 
-                                  className={`h-full ${c.visits >= 5 ? 'bg-green-500' : 'bg-indigo-500'}`}
-                                  style={{ width: `${Math.min(100, (c.visits / 5) * 100)}%` }}
-                                />
-                              </div>
                             </div>
                           </td>
 
@@ -845,8 +839,8 @@ export const VendorLeadsTransfer = () => {
                               Cycle Enquiries:
                             </div>
                             <div className="flex items-center gap-2 mt-1 text-[11px] font-bold">
-                              <span className={`px-1.5 py-0.5 rounded ${c.visits >= 5 ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>
-                                👁️ {c.visits}/5
+                              <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">
+                                👁️ {c.visits}
                               </span>
                               <span className={`px-1.5 py-0.5 rounded ${c.calls >= 1 ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>
                                 📞 {c.calls}/1
@@ -1003,7 +997,7 @@ export const VendorLeadsTransfer = () => {
                       <strong>Last Extended On:</strong> {formatDateTimeDisplay(selectedHistoryVendor.computed.lastExtensionDate || selectedHistoryVendor.computed.endDate)}
                     </div>
                     <div>
-                      <strong>Automatic Policy:</strong> Vendor did not receive minimum business (5 visits, 1 call, or 1 WhatsApp) during cycle, so plan auto-extended for free.
+                      <strong>Automatic Policy:</strong> Vendor did not receive minimum business (1 call or 1 WhatsApp) during cycle, so plan auto-extended for free.
                     </div>
                     <div className="text-gray-500 italic text-[11px] mt-1">
                       {selectedHistoryVendor.computed.guaranteeNotice}

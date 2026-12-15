@@ -134,7 +134,7 @@ const BASE = {
   ],
   jobs: [
 
-    { id: 'j1',  name: 'Private Jobs',          subs: ['Full Time','Part Time','Contract','Freelance','Internship','Work From Home'] },
+    { id: 'j1',  name: 'Private Jobs',          subs: ['Full Time','Part Time','Full time / Part time','Contract','Freelance','Internship','Work From Home'] },
     { id: 'j2',  name: 'Central Govt',          subs: ['Railway','Defence','Banking','PSU','Civil Services','Teaching'] },
     { id: 'j3',  name: 'State Govt',            subs: ['State PSC','Municipal','State Police','Revenue Dept','Health Dept'] },
     { id: 'j4',  name: 'Software Development',  subs: ['Frontend','Backend','Full Stack','Mobile Dev','DevOps','QA'] },

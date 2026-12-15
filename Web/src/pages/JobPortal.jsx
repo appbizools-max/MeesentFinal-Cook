@@ -26,7 +26,6 @@ import { toast } from 'react-hot-toast';
 import { Layout } from '../components/layout/Layout';
 import { useLocation, Link } from 'react-router-dom';
 import { PINCODES } from '../data/pincodes';
-
 const INDIAN_STATES = [
   'Telangana',
   'Andhra Pradesh',
@@ -49,6 +48,7 @@ const INDIAN_STATES = [
 const JOB_TYPES = [
   'Full Time',
   'Part Time',
+  'Full time / Part time',
   'Contract',
   'Freelance',
   'Internship',
@@ -221,6 +221,7 @@ export const JobPortal = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState('Private');
   const [activeSubTab, setActiveSubTab] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All'); // 'All' | 'Active' | 'Inactive'
   
   // Reschedule State
   const [rescheduleData, setRescheduleData] = useState({ id: null, date: '', title: '' });
@@ -280,14 +281,25 @@ export const JobPortal = () => {
     // Live listener for Jobs
     const q = query(collection(db, 'jobs'), orderBy('createdAt', 'desc'));
     const unsubscribeJobs = onSnapshot(q, (querySnapshot) => {
+      const now = new Date();
       const jobsData = querySnapshot.docs.map(doc => {
         const data = doc.data();
         let currentStatus = data.status || 'Active';
-        if (data.lastDate && currentStatus !== 'Hidden') {
-          const deadline = new Date(data.lastDate);
-          const now = new Date();
-          if (deadline < now && currentStatus === 'Active') {
-            currentStatus = 'Expired';
+        const rawExp = data.expiryDate || data.lastDate;
+        if (currentStatus !== 'Hidden' && currentStatus !== 'Inactive') {
+          if (rawExp) {
+            const deadline = rawExp.toDate
+              ? rawExp.toDate()
+              : new Date(typeof rawExp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawExp.trim()) ? `${rawExp.trim()}T23:59:59` : rawExp);
+            if (!isNaN(deadline.getTime()) && deadline < now) {
+              currentStatus = 'Expired';
+            }
+          } else if ((data.source === 'User' || data.postedBy) && data.createdAt) {
+            const created = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
+            const diffDays = (now.getTime() - created.getTime()) / (1000 * 3600 * 24);
+            if (diffDays > 60) {
+              currentStatus = 'Expired';
+            }
           }
         }
         return { id: doc.id, ...data, status: currentStatus };
@@ -306,6 +318,7 @@ export const JobPortal = () => {
   useEffect(() => {
     setActiveTab('Private');
     setActiveSubTab('All');
+    setStatusFilter('All');
     setSelectedLocation('All');
     setDateFilter('all');
   }, [location.pathname]);
@@ -395,7 +408,7 @@ export const JobPortal = () => {
         contactNumber: formData.contactNumber ? String(formData.contactNumber).trim() : '',
         whatsappNumber: formData.whatsappNumber ? String(formData.whatsappNumber).trim() : (formData.contactNumber ? String(formData.contactNumber).trim() : ''),
         lastDate: formData.lastDate || '',
-        expiryDate: formData.lastDate ? new Date(formData.lastDate) : null,
+        expiryDate: formData.lastDate ? new Date(`${formData.lastDate}T23:59:59`) : null,
         applyLink: formData.applyLink ? formData.applyLink.trim() : '',
         qualification: formData.qualification ? formData.qualification.trim() : '',
         description: formData.description ? formData.description.trim() : '',
@@ -518,7 +531,11 @@ export const JobPortal = () => {
     }
     setLoading(true);
     try {
-      await updateDoc(doc(db, 'jobs', rescheduleData.id), { lastDate: rescheduleData.date, status: 'Active' });
+      await updateDoc(doc(db, 'jobs', rescheduleData.id), {
+        lastDate: rescheduleData.date,
+        expiryDate: rescheduleData.date ? new Date(`${rescheduleData.date}T23:59:59`) : null,
+        status: 'Active'
+      });
       toast.success('Deadline rescheduled successfully');
       setShowRescheduleModal(false);
     } catch (error) {
@@ -558,14 +575,36 @@ export const JobPortal = () => {
     return Array.from(new Set(jobs.map(j => j.location).filter(Boolean)));
   }, [jobs]);
 
-  const filteredJobs = useMemo(() => {
+  const isJobActive = (job) => {
+    const st = (job?.status || 'Active').toLowerCase();
+    return st === 'active';
+  };
+
+  const modeJobs = useMemo(() => {
     return jobs.filter(job => {
+      if (isPaidPostMode) return job.isPaid === true;
+      if (isUserPostMode) return job.source === 'User';
+      return job.source !== 'User';
+    });
+  }, [jobs, isPaidPostMode, isUserPostMode]);
+
+  const activeModeCount = useMemo(() => modeJobs.filter(isJobActive).length, [modeJobs]);
+  const inactiveModeCount = useMemo(() => modeJobs.filter(j => !isJobActive(j)).length, [modeJobs]);
+
+  const filteredJobs = useMemo(() => {
+    return modeJobs.filter(job => {
       const matchesSearch = 
         !searchQuery.trim() ||
         job.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         job.company?.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const matchesTab = activeTab === 'All' || job.category?.includes(activeTab);
+      const catLower = (job.category || '').toLowerCase();
+      const isGovtCategory = catLower.includes('central') || catLower.includes('state') || catLower.includes('govt') || catLower.includes('government');
+      const matchesTab = activeTab === 'All'
+        ? true
+        : activeTab === 'Private'
+          ? !isGovtCategory
+          : catLower.includes(activeTab.toLowerCase());
       const matchesSubTab = activeSubTab === 'All' || (() => {
         const sub = (job.subCategory || job.jobType || '').toLowerCase();
         const tab = activeSubTab.toLowerCase();
@@ -590,18 +629,15 @@ export const JobPortal = () => {
         else if (dateFilter === 'month') matchesDate = diffDays <= 30;
       }
 
-      let matchesMode = false;
-      if (isPaidPostMode) {
-        matchesMode = job.isPaid === true;
-      } else if (isUserPostMode) {
-        matchesMode = job.source === 'User';
-      } else {
-        matchesMode = job.source !== 'User';
-      }
+      const matchesStatus = statusFilter === 'All'
+        ? true
+        : statusFilter === 'Active'
+          ? isJobActive(job)
+          : !isJobActive(job);
 
-      return matchesSearch && matchesTab && matchesSubTab && matchesLocation && matchesDate && matchesMode;
+      return matchesSearch && matchesTab && matchesSubTab && matchesLocation && matchesDate && matchesStatus;
     });
-  }, [jobs, searchQuery, activeTab, activeSubTab, selectedLocation, dateFilter, isPaidPostMode, isUserPostMode]);
+  }, [modeJobs, searchQuery, activeTab, activeSubTab, selectedLocation, dateFilter, statusFilter]);
 
   return (
     <Layout title="Jobs Portal">
@@ -657,20 +693,18 @@ export const JobPortal = () => {
           {/* Metrics Strip */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 pt-6 border-t border-slate-100">
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Listings</p>
-              <p className="text-lg font-bold text-slate-900 mt-0.5">{jobs.length} Total</p>
-            </div>
-            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Private Openings</p>
-              <p className="text-lg font-bold text-slate-900 mt-0.5">
-                {jobs.filter(j => j.category === 'Private Jobs').length}
+              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                {isUserPostMode ? 'Total User Jobs' : isPaidPostMode ? 'Total Paid Jobs' : 'Total Listings'}
               </p>
+              <p className="text-lg font-bold text-slate-900 mt-0.5">{modeJobs.length} Total</p>
             </div>
-            <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
-              <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Central Govt</p>
-              <p className="text-lg font-bold text-slate-900 mt-0.5">
-                {jobs.filter(j => j.category === 'Central Govt').length}
-              </p>
+            <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-100">
+              <p className="text-[11px] font-medium text-emerald-700 uppercase tracking-wider">Active Jobs</p>
+              <p className="text-lg font-bold text-emerald-900 mt-0.5">{activeModeCount}</p>
+            </div>
+            <div className="p-3 bg-rose-50/60 rounded-xl border border-rose-100">
+              <p className="text-[11px] font-medium text-rose-700 uppercase tracking-wider">Inactive / Expired</p>
+              <p className="text-lg font-bold text-rose-900 mt-0.5">{inactiveModeCount}</p>
             </div>
             <div className="p-3 bg-slate-50/70 rounded-xl border border-slate-100">
               <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Filtered View</p>
@@ -705,6 +739,32 @@ export const JobPortal = () => {
                 ))}
               </div>
             )}
+
+            {/* Active / Inactive Separation Tabs */}
+            <div className="flex items-center gap-1 bg-slate-100/80 p-1.5 rounded-2xl border border-slate-200/60">
+              {[
+                { id: 'All', label: `All (${modeJobs.length})` },
+                { id: 'Active', label: `Active (${activeModeCount})` },
+                { id: 'Inactive', label: `Inactive (${inactiveModeCount})` },
+              ].map((stTab) => (
+                <button
+                  key={stTab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(stTab.id)}
+                  className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
+                    statusFilter === stTab.id
+                      ? stTab.id === 'Active'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : stTab.id === 'Inactive'
+                          ? 'bg-rose-600 text-white shadow-sm'
+                          : 'bg-white text-slate-900 shadow-sm border border-slate-200/80'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {stTab.label}
+                </button>
+              ))}
+            </div>
 
             {/* Sub-Category Chips for Government mode */}
             {activeTab !== 'Private' && !isUserPostMode && !isPaidPostMode && (
@@ -1487,7 +1547,7 @@ export const JobPortal = () => {
                             <div className="text-center p-4 flex flex-col items-center gap-1.5">
                               <ImageIcon className="w-8 h-8 text-blue-500 group-hover:scale-110 transition-transform" />
                               <p className="text-xs font-semibold text-slate-800">Upload Official Circular Banner Image</p>
-                              <p className="text-[11px] text-slate-400">PNG, JPG up to 5MB</p>
+                              <p className="text-[11px] text-slate-400">Recommended size: 900 × 1000 px (PNG, JPG up to 5MB)</p>
                             </div>
                           )}
                           <input type="file" id="govtImageInput" className="hidden" accept="image/*" onChange={handleImageChange} />

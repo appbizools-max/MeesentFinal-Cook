@@ -381,11 +381,12 @@ class LeadService {
   /**
    * Evaluates the minimum business guarantee for a vendor's paid plan:
    * Rule: In the plan's billing period (e.g. 1 month):
-   * - If profile visits >= 5 OR calls >= 1 OR whatsapp >= 1:
+   * - If calls >= 1 OR whatsapp >= 1:
    *     The guarantee was fulfilled. Plan expires normally.
-   * - If none of these criteria were met (visits < 5 && calls == 0 && whatsapp == 0):
+   * - If none of these criteria were met (calls == 0 && whatsapp == 0):
    *     "No Business Received" guarantee triggers ->
    *     The plan is automatically extended by +1 month for FREE (without paying).
+   * (Profile visits are counted for analytics only and do not fulfill the guarantee.)
    */
   async evaluatePlanGuarantee(business: any) {
         if (!business || !business.id) return null;
@@ -459,8 +460,8 @@ class LeadService {
           console.warn('[LeadService] evaluatePlanGuarantee getDocs error:', e);
         }
 
-        // Check guarantee criteria: visits >= 5 OR calls >= 1 OR whatsapp >= 1
-        const guaranteeMet = visits >= 5 || calls >= 1 || whatsapp >= 1;
+        // Check guarantee criteria: calls >= 1 OR whatsapp >= 1 (visits do not fulfill guarantee)
+        const guaranteeMet = calls >= 1 || whatsapp >= 1;
 
         if (guaranteeMet) {
           // Guarantee was met, plan expires normally
@@ -507,7 +508,7 @@ class LeadService {
             this.notifyVendor(
               vendorOwnerId,
               'Free 1-Month Extension Activated! 🎁',
-              `Because you didn't receive the minimum business guarantee (5 visits, 1 call, or 1 WhatsApp) for "${business.businessName || 'your business'}", your ${planName} has been extended for another month at no extra cost!`,
+              `Because you didn't receive the minimum business guarantee (1 call or 1 WhatsApp) for "${business.businessName || 'your business'}", your ${planName} has been extended for another month at no extra cost!`,
               'plan_extended'
             );
           }
@@ -556,7 +557,7 @@ class LeadService {
           }
         });
 
-        const isFulfilled = visits >= 5 || calls >= 1 || whatsapp >= 1;
+        const isFulfilled = calls >= 1 || whatsapp >= 1;
         return { visits, calls, whatsapp, isFulfilled };
       }
     }

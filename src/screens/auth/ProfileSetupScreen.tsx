@@ -80,7 +80,7 @@ export default function ProfileSetupScreen({ navigation }: any) {
         await updateDoc(doc(db, 'users', userId), {
           name,
           email,
-          phoneNumber: auth.currentUser?.phoneNumber || '',
+          ...(auth.currentUser?.phoneNumber ? { phoneNumber: auth.currentUser.phoneNumber } : {}),
           fullAddress,
           pincode,
           city: detectedLocation.city,

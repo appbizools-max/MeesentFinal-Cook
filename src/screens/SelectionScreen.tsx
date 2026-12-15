@@ -44,10 +44,7 @@ export default function SelectionScreen({ navigation }: any) {
   }, []);
 
   return (
-    <LinearGradient
-      colors={['#f8fafc', '#f4f2fdff']}
-      style={{ flex: 1 }}
-    >
+    <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       <StatusBar style="dark" />
       <ScrollView
         contentContainerStyle={{ paddingBottom: 40, paddingTop: insets.top + 10 }}
@@ -57,18 +54,9 @@ export default function SelectionScreen({ navigation }: any) {
 
         {/* Top Header */}
         <View className="mb-8 mt-2 relative">
-          <View className="flex-row items-center justify-center mb-2 mt-2" style={{ gap: 8 }}>
-            <Image
-              source={require('../../assets/Meesent App logo .png')}
-              style={{ width: 40, height: 40, borderRadius: 10, resizeMode: 'contain' }}
-            />
+          <View className="flex-row items-center justify-center mb-2 mt-2">
             <Text className="text-3xl font-black tracking-widest text-[#0035a0]">MEESENT</Text>
           </View>
-
-          <TouchableOpacity className="absolute right-0 top-0 p-2">
-            <Ionicons name="notifications-outline" size={26} color="#0035a0" />
-            <View className="absolute top-2 right-2 w-2.5 h-2.5 bg-red-500 rounded-full border border-white" />
-          </TouchableOpacity>
 
           <Text className="text-2xl font-black text-black mb-1 text-center">
             {t('selection.header_title', 'What do you need today?')}
@@ -90,54 +78,78 @@ export default function SelectionScreen({ navigation }: any) {
         </View>
 
         {/* Jobs Card */}
-        <Animated.View style={{ opacity: fadeAnim1, transform: [{ translateY: slideAnim1 }] }}>
+        <Animated.View style={{ opacity: fadeAnim1, transform: [{ translateY: slideAnim1 }], alignItems: 'center' }}>
           <TouchableOpacity
             onPress={() => navigation.navigate('JobsWorld')}
-            className="bg-white rounded-2xl shadow-sm shadow-red-100/50 mb-3 p-2.5 border border-black"
+            activeOpacity={0.9}
+            className="bg-white rounded-2xl shadow-sm shadow-blue-100/50 mb-4 border border-black overflow-hidden pb-2 w-[88%]"
             style={{ borderColor: '#000000', borderWidth: 1 }}
           >
-            <View className="flex-row justify-between mb-2">
-              <View className="flex-1 pr-2 mt-0.5">
-                <Text className="text-[#0035a0] text-base font-bold mb-1">
-                  {t('selection.jobs_title', 'Meesent Jobs')}
+            {/* Top Row: Header with Meesent Jobs title & Job Seekers badge */}
+            <View className="bg-[#169c84] rounded-br-[20px] w-full py-1.5 px-3 flex-row items-center justify-center" style={{ gap: 8 }}>
+              <Text className="text-white font-black tracking-wider text-[19px]">
+                Meesent Jobs
+              </Text>
+              <View style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.22)',
+                borderColor: 'rgba(255, 255, 255, 0.45)',
+                borderWidth: 1,
+                paddingHorizontal: 7,
+                paddingVertical: 2.5,
+                borderRadius: 6,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <Ionicons name="person" size={10} color="#FFFFFF" style={{ marginRight: 3 }} />
+                <Text style={{ fontSize: 9.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: 0.3 }}>
+                  Job Seekers
                 </Text>
-                <Text className="text-gray-500 text-[10px] leading-relaxed">
-                  {t('selection.jobs_subtitle', 'Explore local opportunities &\ndaily work updates')}
-                </Text>
-              </View>
-              <View style={{ width: 80, height: 40, position: 'relative' }}>
-                <Image
-                  source={{ uri: 'https://img.icons8.com/fluency/96/briefcase.png' }}
-                  style={{ width: 24, height: 24, position: 'absolute', top: 2, left: 0 }}
-                  resizeMode="contain"
-                />
-                <Image
-                  source={{ uri: 'https://img.icons8.com/color/96/search-client.png' }}
-                  style={{ width: 24, height: 24, position: 'absolute', top: 0, right: 0 }}
-                  resizeMode="contain"
-                />
-                <Image
-                  source={{ uri: 'https://img.icons8.com/color/96/handshake.png' }}
-                  style={{ width: 24, height: 24, position: 'absolute', bottom: 0, left: 24 }}
-                  resizeMode="contain"
-                />
               </View>
             </View>
-            {/* Footer Tabs inside Jobs Card */}
-            <View className="flex-row items-center justify-between pt-2 border-t border-gray-50 mt-0.5 pb-0.5">
-              <View className="flex-row items-center flex-1 justify-center">
-                <Image source={{ uri: 'https://img.icons8.com/fluency/48/museum.png' }} style={{ width: 14, height: 14, marginRight: 4 }} />
-                <Text className="text-[9px] font-bold text-gray-800">Govt. Jobs</Text>
-              </View>
-              <View className="w-[1px] h-5 bg-gray-100" />
-              <View className="flex-row items-center flex-1 justify-center">
-                <Image source={{ uri: 'https://img.icons8.com/color/48/briefcase.png' }} style={{ width: 14, height: 14, marginRight: 4 }} />
-                <Text className="text-[9px] font-bold text-gray-800">Private Jobs</Text>
-              </View>
-              <View className="w-[1px] h-5 bg-gray-100" />
-              <View className="flex-row items-center flex-1 justify-center">
-                <Ionicons name="time-outline" size={12} color="#6366f1" style={{ marginRight: 3 }} />
-                <Text className="text-[9px] font-bold text-gray-800">Part-time Jobs</Text>
+
+            <View className="px-3 mt-2 items-center">
+              <Text className="text-black text-xs font-bold mb-2 leading-snug text-center">
+                {t('selection.jobs_subtitle', 'Explore local opportunities &\ndaily work updates')}
+              </Text>
+
+              {/* Footer Items without outer background box */}
+              <View style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 5,
+                borderTopWidth: 1,
+                borderTopColor: '#F1F5F9',
+                marginTop: 2,
+                width: '100%',
+              }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                  <Image source={{ uri: 'https://img.icons8.com/fluency/48/museum.png' }} style={{ width: 14, height: 14, marginRight: 4 }} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#1E293B' }}>Govt. Jobs</Text>
+                </View>
+
+                <View style={{ width: 1, height: 14, backgroundColor: '#E2E8F0', marginHorizontal: 3 }} />
+
+                <View style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#169c84',
+                  paddingVertical: 4.5,
+                  paddingHorizontal: 10,
+                  borderRadius: 6,
+                  marginHorizontal: 5,
+                }}>
+                  <Ionicons name="search" size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#FFFFFF' }}>Find jobs</Text>
+                </View>
+
+                <View style={{ width: 1, height: 14, backgroundColor: '#E2E8F0', marginHorizontal: 3 }} />
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                  <Image source={{ uri: 'https://img.icons8.com/color/48/briefcase.png' }} style={{ width: 14, height: 14, marginRight: 4 }} />
+                  <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#1E293B' }}>Private Jobs</Text>
+                </View>
               </View>
             </View>
           </TouchableOpacity>
@@ -146,35 +158,35 @@ export default function SelectionScreen({ navigation }: any) {
         <Animated.View style={{ opacity: fadeAnim2, transform: [{ translateY: slideAnim2 }] }}>
           <TouchableOpacity
             onPress={() => navigation.navigate('ServicesWorld')}
-            className="bg-white rounded-2xl shadow-sm shadow-red-100/50 mb-3 border border-black overflow-hidden pb-2.5"
+            className="bg-white rounded-2xl shadow-sm shadow-red-100/50 mb-3 border border-black overflow-hidden pb-1.5"
             style={{ borderColor: '#000000', borderWidth: 1 }}
           >
             {/* Top Row: MART Tag, Avatars, Call Icon */}
             <View className="items-center">
-              <View className="bg-[#0035a0] rounded-br-[20px] w-full py-1.5 self-center text-center ">
-                <Text className="text-white font-black tracking-widest text-sm text-center"> Meesent Mart</Text>
+              <View className="bg-[#0035a0] rounded-br-[20px] w-full py-1 self-center text-center">
+                <Text className="text-white font-black tracking-widest text-[19px] text-center">Meesent Mart</Text>
               </View>
 
-              <View className="flex-row items-center mt-2 justify-center" style={{ gap: 8 }}>
-                <Image source={{ uri: 'https://img.icons8.com/color/96/worker-male--v1.png' }} style={{ width: 22, height: 22 }} />
-                <Image source={{ uri: 'https://img.icons8.com/color/96/plumber.png' }} style={{ width: 22, height: 22 }} />
-                <Image source={{ uri: 'https://img.icons8.com/color/96/mechanic.png' }} style={{ width: 22, height: 22 }} />
-                <Image source={{ uri: 'https://img.icons8.com/color/96/medical-doctor.png' }} style={{ width: 22, height: 22 }} />
-                <Image source={{ uri: 'https://img.icons8.com/color/96/housekeeper-female.png' }} style={{ width: 22, height: 22 }} />
+              <View className="flex-row items-center mt-1 justify-center" style={{ gap: 8 }}>
+                <Image source={{ uri: 'https://img.icons8.com/color/96/worker-male--v1.png' }} style={{ width: 17, height: 17 }} />
+                <Image source={{ uri: 'https://img.icons8.com/color/96/plumber.png' }} style={{ width: 17, height: 17 }} />
+                <Image source={{ uri: 'https://img.icons8.com/color/96/mechanic.png' }} style={{ width: 17, height: 17 }} />
+                <Image source={{ uri: 'https://img.icons8.com/color/96/medical-doctor.png' }} style={{ width: 17, height: 17 }} />
+                <Image source={{ uri: 'https://img.icons8.com/color/96/housekeeper-female.png' }} style={{ width: 17, height: 17 }} />
               </View>
             </View>
 
-            <View className="px-3 mt-2">
-              <Text className="text-black text-[11px] font-bold mb-2 w-[65%] leading-tight">
-                {t('selection.services_subtitle', 'Appliances, Tech &\nProfessional Mart')}
+            <View className="px-3 mt-1">
+              <Text className="text-black text-xs font-bold mb-1 leading-snug">
+                {t('selection.services_subtitle', 'Book Services, Buy Products')}
               </Text>
 
               {/* 3D Products Images with Labels */}
-              <View className="flex-row items-start justify-between px-1 mb-3 mt-1">
+              <View className="flex-row items-start justify-between px-1 mb-1.5 mt-0">
                 <View className="items-center flex-1 px-1">
                   <Image
                     source={require('../../assets/images/home_appliances.png')}
-                    style={{ width: 40, height: 40, marginBottom: 4 }}
+                    style={{ width: 28, height: 28, marginBottom: 2 }}
                     resizeMode="contain"
                   />
                   <Text numberOfLines={2} className="text-[9px] font-bold text-gray-600 text-center leading-tight">
@@ -184,7 +196,7 @@ export default function SelectionScreen({ navigation }: any) {
                 <View className="items-center flex-1 px-1">
                   <Image
                     source={require('../../assets/images/machinery_tools.png')}
-                    style={{ width: 40, height: 40, marginBottom: 4 }}
+                    style={{ width: 28, height: 28, marginBottom: 2 }}
                     resizeMode="contain"
                   />
                   <Text numberOfLines={2} className="text-[9px] font-bold text-gray-600 text-center leading-tight">
@@ -194,7 +206,7 @@ export default function SelectionScreen({ navigation }: any) {
                 <View className="items-center flex-1 px-1">
                   <Image
                     source={require('../../assets/images/industrial_supplies.png')}
-                    style={{ width: 40, height: 40, marginBottom: 4 }}
+                    style={{ width: 28, height: 28, marginBottom: 2 }}
                     resizeMode="contain"
                   />
                   <Text numberOfLines={2} className="text-[9px] font-bold text-gray-600 text-center leading-tight">
@@ -208,7 +220,7 @@ export default function SelectionScreen({ navigation }: any) {
                 colors={['#0035a0', '#0035a0']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
-                style={{ borderRadius: 8, paddingVertical: 7.5, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}
+                style={{ borderRadius: 8, paddingVertical: 4.5, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'center' }}
               >
                 <Text className="text-white font-bold text-xs tracking-wide mr-1.5">
                   Explore Services & Products
@@ -277,6 +289,6 @@ export default function SelectionScreen({ navigation }: any) {
         </Animated.View>
 
       </ScrollView>
-    </LinearGradient>
+    </View>
   );
 }

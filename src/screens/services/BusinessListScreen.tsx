@@ -1108,9 +1108,9 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   categoryText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#94a3b8',
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#0f172a',
     marginBottom: 8,
   },
   statusRow: {

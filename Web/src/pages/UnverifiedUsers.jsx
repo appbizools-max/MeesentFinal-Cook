@@ -719,9 +719,10 @@ export const UnverifiedUsers = () => {
                   filteredUsers.map((user) => {
                     const name = user.name || user.displayName || user.fullName || 'Unnamed User';
                     const initials = name.substring(0, 2).toUpperCase();
-                    const phone = user.phoneNumber || user.phone || user.contactPhone || 'N/A';
-                    const email = user.email || 'N/A';
                     const userBusinessesList = getUserBusinesses(user);
+                    const bizPhone = userBusinessesList.map(b => b.phone || b.phoneNumber || b.whatsapp).find(Boolean);
+                    const phone = user.phoneNumber || user.phone || user.mobileNumber || user.mobile || user.contactPhone || user.contactNumber || user.whatsappNumber || bizPhone || 'N/A';
+                    const email = user.email || 'N/A';
                     const isVerified = isAccountVerified(user);
                     const isMulti = userBusinessesList.length > 1;
                     const hasJobBadge = Boolean(user.isGenuineVerified || user.tookVerification || user.hasVerificationBadge);

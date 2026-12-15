@@ -4,7 +4,7 @@
 export const SMS_CONFIG = {
   BASE_URL: 'https://smslogin.co/v3/api.php',
   USERNAME: 'MEESENT',
-  API_KEY: '43f2a1c3a60c510bf021',
+  API_KEY: 'a9aa28e46ed2d23d2860',
   SENDER_ID: 'MESENT',
   // Approved DLT Template ID
   TEMPLATE_ID: '1777179397005652377',

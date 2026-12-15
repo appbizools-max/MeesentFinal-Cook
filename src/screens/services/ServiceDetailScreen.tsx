@@ -317,23 +317,6 @@ export default function ServiceDetailScreen({ route, navigation }: any) {
 
                 <View style={styles.deskDivider} />
 
-                {/* 2. Contact Section */}
-                <View style={styles.deskRow}>
-                  <View style={[styles.deskIconWrapper, { backgroundColor: '#ecfdf5' }]}>
-                    <Ionicons name="call" size={16} color="#10b981" />
-                  </View>
-                  <View style={styles.deskContent}>
-                    <Text style={styles.deskLabel}>CONTACT MOBILE</Text>
-                    <Text style={styles.deskValue}>{displayService.phone || '+91 98765 43210'}</Text>
-                  </View>
-                  <TouchableOpacity style={styles.deskActionBtnGreen} onPress={handleCall}>
-                    <Ionicons name="call" size={12} color="#10b981" style={{ marginRight: 2 }} />
-                    <Text style={styles.deskActionTextGreen}>Call</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <View style={styles.deskDivider} />
-
                 {/* 3. Timings Section */}
                 <View style={styles.deskRow}>
                   <View style={[styles.deskIconWrapper, { backgroundColor: '#fffbeb' }]}>
@@ -658,7 +641,7 @@ const styles = StyleSheet.create({
   liveNowText: { color: '#4ade80', fontWeight: 'bold', fontSize: 13 },
 
   locationTag: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
-  categoryText: { fontSize: 14, color: 'rgba(255,255,255,0.7)', fontWeight: '600' },
+  categoryText: { fontSize: 15, color: '#ffffff', fontWeight: '800' },
 
   // Premium Capsule Tab Bar
   tabBarWrapper: {

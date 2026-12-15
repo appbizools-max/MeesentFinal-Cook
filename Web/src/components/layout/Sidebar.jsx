@@ -63,6 +63,7 @@ export const Sidebar = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
             { name: 'Recruitment Portal', path: '/jobs' },
             { name: 'Paid Post Jobs', path: '/jobs/paid' },
             { name: 'User Submitted Jobs', path: '/jobs/user' },
+            { name: 'Interviews (Approvals)', path: '/interviews' },
             { name: 'Open Ads', path: '/jobs/ads' },
             { name: 'Genuine Verifications', path: '/jobs/verifications' },
             ...(!isEmployee ? [{ name: 'Payments', path: '/jobs/payments' }] : []),

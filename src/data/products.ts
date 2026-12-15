@@ -252,6 +252,17 @@ const INITIAL_PRODUCTS = [
 
 export const ALL_PRODUCTS = [...INITIAL_PRODUCTS];
 
+type ProductsListener = (products: any[]) => void;
+const productListeners = new Set<ProductsListener>();
+
+export const subscribeProducts = (listener: ProductsListener) => {
+  productListeners.add(listener);
+  listener([...ALL_PRODUCTS]);
+  return () => {
+    productListeners.delete(listener);
+  };
+};
+
 // ── Firestore live sync mapping for Industrial Mart ──
 import { db } from '../services/firebase';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -319,7 +330,7 @@ try {
       if (matchedDoc) {
         if (matchedDoc._deleted) return;
         baseProd.name = matchedDoc.name || baseProd.name;
-        baseProd.subCategories = matchedDoc.subs || baseProd.subCategories;
+        baseProd.subCategories = matchedDoc.subs || matchedDoc.subCategories || baseProd.subCategories;
         baseProd.subItems = matchedDoc.subItems || baseProd.subItems || {};
       }
       finalProds.push(baseProd);
@@ -331,7 +342,7 @@ try {
         finalProds.push({
           id: doc.id,
           name: doc.name,
-          subCategories: doc.subs || [],
+          subCategories: doc.subs || doc.subCategories || [],
           subItems: doc.subItems || {}
         });
       }
@@ -339,6 +350,7 @@ try {
 
     ALL_PRODUCTS.length = 0;
     ALL_PRODUCTS.push(...finalProds);
+    productListeners.forEach(listener => listener([...ALL_PRODUCTS]));
   });
 } catch (e) {
   console.log('Error initializing products live sync:', e);
